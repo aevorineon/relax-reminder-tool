@@ -1,4 +1,4 @@
-package com.lxwise.reminder.core.model;
+package com.lxwise.reminder.model;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;

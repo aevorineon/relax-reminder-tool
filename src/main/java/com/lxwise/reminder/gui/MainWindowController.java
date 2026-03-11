@@ -1,24 +1,26 @@
 package com.lxwise.reminder.gui;
 
+import atlantafx.base.theme.Styles;
+import atlantafx.base.theme.Tweaks;
 import com.lxwise.reminder.Configuration;
-import com.lxwise.reminder.core.model.ReminderRecord;
+import com.lxwise.reminder.model.KeyValue;
+import com.lxwise.reminder.model.ReminderRecord;
 import com.lxwise.reminder.utils.MessageUtils;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
+import javafx.scene.Node;
+import javafx.scene.chart.LineChart;
+import javafx.scene.chart.XYChart;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
-import javafx.scene.image.Image;
-import javafx.scene.image.ImageView;
-import javafx.scene.layout.VBox;
+
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
-import javafx.stage.StageStyle;
 
 import java.io.File;
-import java.io.InputStream;
 import java.net.URL;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -26,18 +28,17 @@ import java.util.ResourceBundle;
 import java.util.Timer;
 import java.util.TimerTask;
 
-public class ConfigurableMainWindowController implements Initializable {
+public class MainWindowController implements Initializable {
     // 基础设置UI组件
     @FXML private Slider intervalSlider;
     @FXML private Label intervalLabel;
     @FXML private Button startButton;
     @FXML private Button stopButton;
-    @FXML private Button testReminderButton;
     @FXML private Label countdownLabel; // 倒计时标签
-    @FXML private Button aboutButton; // 关于软件按钮
-    
+
     // 提醒记录UI组件
     @FXML private TableView<ReminderRecord> reminderRecordsTable;
+    @FXML private TableColumn<ReminderRecord, String> idColumn;
     @FXML private TableColumn<ReminderRecord, String> startTimeColumn;
     @FXML private TableColumn<ReminderRecord, String> endTimeColumn;
     @FXML private TableColumn<ReminderRecord, String> durationColumn;
@@ -46,17 +47,16 @@ public class ConfigurableMainWindowController implements Initializable {
     // 高级设置UI组件
     @FXML private TextArea reminderTextArea;
     @FXML private TextField soundFilePath;
-    @FXML private ChoiceBox<String> popupColorChoiceBox;
+    @FXML private ComboBox<KeyValue<String>> popupModeComboBox;
     @FXML private Button browseSoundButton;
     @FXML private Button restoreDefaultSoundButton;
-    @FXML private CheckBox popupCheckBox;
     @FXML private CheckBox soundCheckBox;
-    @FXML private CheckBox flashCheckBox;
-    @FXML private Slider popupDurationSlider;
-    @FXML private Label popupDurationLabel;
-    @FXML private Slider flashCountSlider;
-    @FXML private Label flashCountLabel;
+    @FXML private CheckBox selfStartCheckBox;
     @FXML private Button saveConfigButton;
+
+    @FXML private Label totalRemindersLabel, totalSitTimeLabel, achievementRateLabel, maxSitTimeLabel;
+    @FXML private LineChart<String, Number> weeklyTrendChart;
+    @FXML private Button exportReportButton;
     
     // 配置相关
     private Configuration config;
@@ -80,8 +80,6 @@ public class ConfigurableMainWindowController implements Initializable {
         
         // 初始化标签显示
         updateIntervalLabel();
-        updatePopupDurationLabel();
-        updateFlashCountLabel();
         if (countdownLabel != null) {
             countdownLabel.setText("距离下次提醒还有：未开始");
             // 优化倒计时UI样式
@@ -93,6 +91,46 @@ public class ConfigurableMainWindowController implements Initializable {
         
         // 初始状态：停止按钮禁用
         stopButton.setDisable(true);
+
+        // 动态刷新数据（推荐方式）
+        LineChart<String, Number> chart = weeklyTrendChart;
+        chart.getData().clear();
+
+        XYChart.Series<String, Number> series = new XYChart.Series<>();
+        series.setName("提醒次数");
+        series.getData().addAll(
+                new XYChart.Data<>("周一", 5),
+                new XYChart.Data<>("周二", 8),
+                new XYChart.Data<>("周三", 3),
+                new XYChart.Data<>("周四", 12),
+                new XYChart.Data<>("周五", 7),
+                new XYChart.Data<>("周六", 15),
+                new XYChart.Data<>("周日", 9)
+        );
+        chart.getData().add(series);
+
+        // 1. 添加数据
+        chart.getData().add(series);
+
+        // 2. 为每个点绑定 Tooltip (简洁高效的方式)
+        for (XYChart.Data<String, Number> data : series.getData()) {
+            Node node = data.getNode();
+            if (node != null) {
+                // 创建提示文本
+                String msg = String.format("%s: %d次", data.getXValue(), data.getYValue().intValue());
+                Tooltip tooltip = new Tooltip(msg);
+
+                // 性能优化：设置显示延迟（可选）
+                tooltip.setShowDelay(javafx.util.Duration.millis(100));
+
+                // 绑定到节点
+                Tooltip.install(node, tooltip);
+
+                // 交互增强：鼠标移入缩放点效果
+                node.setOnMouseEntered(e -> node.setScaleX(1.4));
+                node.setOnMouseExited(e -> node.setScaleX(1.0));
+            }
+        }
     }
     
     // 初始化提醒记录表
@@ -100,8 +138,17 @@ public class ConfigurableMainWindowController implements Initializable {
         if (reminderRecordsTable == null) {
             return; // FXML中未定义该组件
         }
-        
+
+        reminderRecordsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        reminderRecordsTable.setEditable(false);
+        reminderRecordsTable.getStyleClass().addAll(Styles.BORDER_SUBTLE, Styles.STRIPED, Tweaks.EDGE_TO_EDGE);
         // 设置表格列，先检查列是否为null
+        if (idColumn != null) {
+            idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
+        }
+        if (startTimeColumn != null) {
+            startTimeColumn.setCellValueFactory(new PropertyValueFactory<>("startTimeDisplay"));
+        }
         if (startTimeColumn != null) {
             startTimeColumn.setCellValueFactory(new PropertyValueFactory<>("startTimeDisplay"));
         }
@@ -132,21 +179,22 @@ public class ConfigurableMainWindowController implements Initializable {
         intervalSlider.setValue(config.getReminderInterval());
         reminderTextArea.setText(config.getReminderText() != null ? config.getReminderText() : "");
         soundFilePath.setText(config.getSoundFile() != null ? config.getSoundFile() : "");
-        popupCheckBox.setSelected(config.isPopupEnabled());
         soundCheckBox.setSelected(config.isSoundEnabled());
-        flashCheckBox.setSelected(config.isFlashEnabled());
-        popupDurationSlider.setValue(config.getPopupDuration());
-        flashCountSlider.setValue(config.getFlashCount());
-        
-        // 加载弹窗颜色配置
-        if (popupColorChoiceBox != null) {
-            String popupColor = config.getPopupColor();
-            if (popupColor != null && !popupColor.isEmpty()) {
-                popupColorChoiceBox.setValue(popupColor);
-            } else {
-                popupColorChoiceBox.setValue("蓝色"); // 默认选择蓝色
+
+        // 加载屏蔽模式配置
+        popupModeComboBox.getItems().addAll(
+                new KeyValue<>("MODE_COUNTDOWN", "倒计时"),
+                new KeyValue<>("MODE_EXERCISE", "肩颈操")
+        );
+        popupModeComboBox.getSelectionModel().selectFirst();
+        popupModeComboBox.setOnAction(event -> {
+            KeyValue<String> selected = popupModeComboBox.getValue();
+            if (selected != null) {
+                String realKey = selected.key(); // 获取隐藏的逻辑值
+                String label = selected.label(); // 获取显示的标签
+                System.out.println("逻辑键: " + realKey + ", 显示标签: " + label);
             }
-        }
+        });
         
         // 设置滑块范围为1-300分钟
         intervalSlider.setMin(1);
@@ -160,17 +208,7 @@ public class ConfigurableMainWindowController implements Initializable {
         intervalSlider.valueProperty().addListener((observable, oldValue, newValue) -> {
             updateIntervalLabel();
         });
-        
-        // 弹窗持续时间滑块
-        popupDurationSlider.valueProperty().addListener((observable, oldValue, newValue) -> {
-            updatePopupDurationLabel();
-        });
-        
-        // 闪烁次数滑块
-        flashCountSlider.valueProperty().addListener((observable, oldValue, newValue) -> {
-            updateFlashCountLabel();
-        });
-        
+
         // 开始提醒按钮点击事件
         startButton.setOnAction(event -> {
             startReminder();
@@ -179,11 +217,6 @@ public class ConfigurableMainWindowController implements Initializable {
         // 停止提醒按钮点击事件
         stopButton.setOnAction(event -> {
             stopReminder();
-        });
-        
-        // 测试提醒按钮点击事件
-        testReminderButton.setOnAction(event -> {
-            testReminder();
         });
         
         // 浏览声音文件按钮点击事件
@@ -202,14 +235,6 @@ public class ConfigurableMainWindowController implements Initializable {
         saveConfigButton.setOnAction(event -> {
             saveConfiguration();
         });
-        
-        // 关于软件按钮点击事件
-        if (aboutButton != null) {
-            aboutButton.setOnAction(event -> {
-                MessageUtils.warning("关于软件,本软件由LXWISE开发，用于提醒用户久坐。");
-                showAboutDialog();
-            });
-        }
         
         // 清空记录按钮点击事件
         if (clearRecordsButton != null) {
@@ -256,18 +281,7 @@ public class ConfigurableMainWindowController implements Initializable {
         int interval = (int) intervalSlider.getValue();
         intervalLabel.setText(String.valueOf(interval) + " 分钟");
     }
-    
-    // 更新弹窗持续时间标签
-    private void updatePopupDurationLabel() {
-        int duration = (int) popupDurationSlider.getValue();
-        popupDurationLabel.setText(String.valueOf(duration));
-    }
-    
-    // 更新闪烁次数标签
-    private void updateFlashCountLabel() {
-        int count = (int) flashCountSlider.getValue();
-        flashCountLabel.setText(String.valueOf(count));
-    }
+
     
     // 根据颜色名称获取背景色CSS值
     private String getBackgroundColorByColorName(String colorName) {
@@ -324,25 +338,20 @@ public class ConfigurableMainWindowController implements Initializable {
         int interval = (int) intervalSlider.getValue();
         String reminderText = reminderTextArea.getText();
         String soundFile = soundFilePath.getText();
-        boolean popupEnabled = popupCheckBox.isSelected();
         boolean soundEnabled = soundCheckBox.isSelected();
-        boolean flashEnabled = flashCheckBox.isSelected();
-        int popupDuration = (int) popupDurationSlider.getValue();
-        int flashCount = (int) flashCountSlider.getValue();
-        
         // 更新配置
         config.setReminderInterval(interval);
         config.setReminderText(reminderText);
         config.setSoundFile(soundFile);
-        config.setPopupEnabled(popupEnabled);
         config.setSoundEnabled(soundEnabled);
-        config.setFlashEnabled(flashEnabled);
-        config.setPopupDuration(popupDuration);
-        config.setFlashCount(flashCount);
-        
         // 保存弹窗颜色配置
-        if (popupColorChoiceBox != null) {
-            config.setPopupColor(popupColorChoiceBox.getValue());
+        if (popupModeComboBox != null) {
+            KeyValue<String> selected = popupModeComboBox.getValue();
+            if (selected != null) {
+                String realKey = selected.key(); // 获取隐藏的逻辑值
+                config.setPopupColor(realKey);
+            }
+
         }
         
         // 保存提醒记录
@@ -369,17 +378,13 @@ public class ConfigurableMainWindowController implements Initializable {
         // 从UI获取当前设置并应用
         int interval = (int) intervalSlider.getValue();
         String reminderText = reminderTextArea.getText();
-        boolean popupEnabled = popupCheckBox.isSelected();
         boolean soundEnabled = soundCheckBox.isSelected();
-        boolean flashEnabled = flashCheckBox.isSelected();
-        
+
         // 更新配置
         config.setReminderInterval(interval);
         config.setReminderText(reminderText);
-        config.setPopupEnabled(popupEnabled);
         config.setSoundEnabled(soundEnabled);
-        config.setFlashEnabled(flashEnabled);
-        
+
         // 记录当前提醒的开始时间
         startTimeMillis = System.currentTimeMillis();
         nextReminderMillis = startTimeMillis + interval * 60 * 1000;
@@ -467,12 +472,6 @@ public class ConfigurableMainWindowController implements Initializable {
             refreshReminderRecordsTable();
         }
         
-        // 显示弹窗
-        if (popupEnabled) {
-            int duration = config.getPopupDuration();
-            showTestReminderPopup(reminderText, duration);
-        }
-        
         // 播放声音
         if (soundEnabled) {
             String soundFile = config.getSoundFile();
@@ -521,118 +520,7 @@ public class ConfigurableMainWindowController implements Initializable {
         
         System.out.println("停止提醒");
     }
-    
-    // 测试提醒功能
-    private void testReminder() {
-        // 获取UI中的设置值
-        String reminderText = reminderTextArea.getText();
-        boolean popupEnabled = popupCheckBox.isSelected();
-        boolean soundEnabled = soundCheckBox.isSelected();
-        boolean flashEnabled = flashCheckBox.isSelected();
-        int popupDuration = (int) popupDurationSlider.getValue();
-        String soundFile = soundFilePath.getText();
-        
-        // 在实际应用中，这里应该调用提醒管理器来显示测试提醒
-        System.out.println("测试提醒功能");
-        System.out.println("提醒文案：" + reminderText);
-        System.out.println("启用弹窗：" + popupEnabled);
-        System.out.println("启用声音：" + soundEnabled);
-        System.out.println("启用闪烁：" + flashEnabled);
-        
-        // 如果启用了弹窗，显示一个测试弹窗
-        if (popupEnabled) {
-            showTestReminderPopup(reminderText, popupDuration);
-        }
-        
-        // 如果启用了声音，播放测试声音
-        if (soundEnabled) {
-            System.out.println("尝试播放测试声音");
-        }
-        
-        // 显示测试成功提示
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("测试提醒");
-        alert.setHeaderText(null);
-        alert.setContentText("提醒功能测试完成！\n已根据当前设置进行了测试。");
-        alert.showAndWait();
-    }
-    
-    // 显示软件介绍对话框
-    private void showAboutDialog() {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("关于久坐小管家");
-        alert.setHeaderText("久坐小管家 v1.0");
-        
-        String content = "健康久坐，定期活动！\n\n" +
-                "久坐健康知识：\n" +
-                "- 长时间久坐会增加心血管疾病、糖尿病等风险\n" +
-                "- 每30-60分钟起身活动5-10分钟为宜\n" +
-                "- 简单的伸展运动可以有效缓解久坐带来的不适\n\n" +
-                "推荐配置：\n" +
-                "- 提醒间隔：30-60分钟\n" +
-                "- 弹窗持续时间：4秒\n" +
-                "- 同时启用声音和闪烁提示\n\n" +
-                "- 本软件为免费软件，不包含任何广告\n" +
-                "如有问题，请联系： yym888@zohomail.com";
-        
-        alert.setContentText(content);
-        alert.getDialogPane().setPrefWidth(400);
-        alert.getDialogPane().setPrefHeight(350);
-        alert.showAndWait();
-    }
-    
-    // 显示测试提醒弹窗
-    private void showTestReminderPopup(String reminderText, int durationSeconds) {
-        Stage popupStage = new Stage();
-        popupStage.initStyle(StageStyle.UNDECORATED);
-        popupStage.initOwner(((Stage) startButton.getScene().getWindow()));
-        
-        // 创建弹窗内容
-        VBox content = new VBox(10);
-        
-        // 获取配置的弹窗颜色
-        String popupColor = config.getPopupColor();
-        String backgroundColor = getBackgroundColorByColorName(popupColor);
-        
-        content.setStyle("-fx-background-color: " + backgroundColor + "; -fx-padding: 20; -fx-background-radius: 10; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.3), 10, 0, 0, 0);");
-        content.setPrefWidth(300);
-        
-        // 添加图标
-        ImageView icon = new ImageView();
-        icon.setFitWidth(100);
-        icon.setFitHeight(80);
-        icon.setStyle("-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.2), 5, 0, 0, 0);");
-        // 尝试加载图标，如果没有则使用默认样式
-        try {
-            InputStream iconStream = getClass().getResourceAsStream("/images/reminder_icon.png");
-            if (iconStream != null) {
-                icon.setImage(new Image(iconStream));
-            }
-        } catch (Exception e) {
-            System.out.println("无法加载图标");
-        }
-        
-        // 添加文本
-        Label textLabel = new Label(reminderText);
-        textLabel.setStyle("-fx-text-fill: white; -fx-font-size: 16px; -fx-wrap-text: true;");
-        textLabel.setMaxWidth(Double.MAX_VALUE);
-        
-        // 添加到内容容器
-        content.getChildren().addAll(icon, textLabel);
-        
-        // 创建场景并显示
-        popupStage.setScene(new javafx.scene.Scene(content));
-        popupStage.show();
-        
-        // 设置自动关闭
-        Timer timer = new Timer();
-        timer.schedule(new TimerTask() {
-            @Override
-            public void run() {
-                Platform.runLater(popupStage::close);
-            }
-        }, durationSeconds * 1000);
-    }
+
     
     // 重启提醒（应用新配置）
     private void restartReminder() {

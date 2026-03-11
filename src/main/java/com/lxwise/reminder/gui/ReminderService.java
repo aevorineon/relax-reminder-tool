@@ -1,114 +1,152 @@
 package com.lxwise.reminder.gui;
 
-
-import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.util.Duration;
 
-import java.time.LocalDateTime;
-
+/**
+ * 番茄钟提醒服务（最终版）
+ */
 public class ReminderService {
-    private final Settings settings;
-    private Timeline workTimeline;
-    private LocalDateTime currentPhaseStart;
-    private boolean isPaused = false;
-    private int remainingSeconds; // 暂停时剩余秒数
+    private static final int WORK_MINUTES = 1;
+    private static final int BREAK_MINUTES = 1;
+    private static final int WORK_SECONDS = WORK_MINUTES * 60;
+    private static final int BREAK_SECONDS = BREAK_MINUTES * 60;
 
-    // 统计数据
-    private DataStats stats;
+    private Timeline tomatoTimeline;
+    private volatile int currentSeconds;          // 确保跨线程可见
+    private volatile boolean isWorkPhase = true;  // 确保跨线程可见
+    private enum State { RUNNING, PAUSED, STOPPED }
+    private State state = State.STOPPED;
+
+    private Timeline postponeTimeline;
+    private boolean isPostponing = false;
+    private FullScreenReminder currentReminder;
 
     public ReminderService(int defaultInterval, String defaultMessage) {
-        settings = new Settings();
-        stats = new DataStats();
-        // 若未设置过，写入默认值
-        if (settings.getIntervalMinutes() == 60 && defaultInterval != 60) {
-            settings.setIntervalMinutes(defaultInterval);
-        }
-        if (settings.getReminderMessage().equals("该站起来活动一下了！") && !defaultMessage.equals("该站起来活动一下了！")) {
-            settings.setReminderMessage(defaultMessage);
-        }
+//        settings = new Settings();
+//        if (settings.getIntervalMinutes() == 60 && defaultInterval != 60) {
+//            settings.setIntervalMinutes(defaultInterval);
+//        }
+//        if (settings.getReminderMessage().equals("该站起来活动一下了！") && !defaultMessage.equals("该站起来活动一下了！")) {
+//            settings.setReminderMessage(defaultMessage);
+//        }
+        currentSeconds = WORK_SECONDS;
     }
 
-    /** 启动周期计时 */
     public void start() {
-        if (workTimeline != null && workTimeline.getStatus() == Animation.Status.RUNNING) {
-            return;
-        }
-        int interval = settings.getIntervalMinutes();
-        workTimeline = new Timeline(new KeyFrame(Duration.minutes(interval), e -> showReminder()));
-        workTimeline.setCycleCount(Timeline.INDEFINITE);
-        workTimeline.play();
-        currentPhaseStart = LocalDateTime.now();
-        isPaused = false;
+        if (state == State.RUNNING) return;
+        stopAllTimelines();
+        startPhase();
     }
 
-    /** 暂停计时（保留剩余时间） */
     public void pause() {
-        if (workTimeline != null && workTimeline.getStatus() == Animation.Status.RUNNING) {
-            workTimeline.pause();
-            // 计算已经过去的时间
-            long elapsedSeconds = java.time.Duration.between(currentPhaseStart, LocalDateTime.now()).getSeconds();
-            int totalSeconds = settings.getIntervalMinutes() * 60;
-            remainingSeconds = totalSeconds - (int) elapsedSeconds;
-            if (remainingSeconds < 0) remainingSeconds = 0;
-            isPaused = true;
+        if (state == State.RUNNING && tomatoTimeline != null) {
+            tomatoTimeline.pause();
+            state = State.PAUSED;
         }
     }
 
-    /** 继续计时 */
     public void resume() {
-        if (isPaused && remainingSeconds > 0) {
-            // 重新建立Timeline，只跑剩余时间
-            workTimeline.stop();
-            workTimeline = new Timeline(new KeyFrame(Duration.seconds(remainingSeconds), e -> showReminder()));
-            workTimeline.setCycleCount(Timeline.INDEFINITE);
-            workTimeline.play();
-            currentPhaseStart = LocalDateTime.now();
-            isPaused = false;
-        } else if (isPaused && remainingSeconds <= 0) {
-            // 剩余时间已到0，立即显示提醒
-            showReminder();
-        } else {
+        if (state == State.PAUSED) {
+            if (currentSeconds == 0) {
+                // 阶段已结束：直接进入下一阶段，但不关闭提醒窗口
+                skipToNextPhase();
+            } else if (tomatoTimeline != null) {
+                tomatoTimeline.play();
+                state = State.RUNNING;
+            }
+        } else if (state == State.STOPPED) {
             start();
         }
     }
 
-    /** 停止所有计时 */
     public void stop() {
-        if (workTimeline != null) {
-            workTimeline.stop();
+        stopAllTimelines();
+        isWorkPhase = true;
+        currentSeconds = WORK_SECONDS;
+        state = State.STOPPED;
+        isPostponing = false;
+        closeCurrentReminder();
+    }
+
+    private void stopAllTimelines() {
+        if (tomatoTimeline != null) {
+            tomatoTimeline.stop();
+            tomatoTimeline = null;
+        }
+        if (postponeTimeline != null) {
+            postponeTimeline.stop();
+            postponeTimeline = null;
         }
     }
 
-    /** 显示全屏遮罩提醒 */
-    private void showReminder() {
-        Platform.runLater(() -> {
-            FullScreenReminder reminder = new FullScreenReminder(
-                    settings.getReminderMessage(),
-                    this::postpone,
-                    this::pauseResume,
-                    this::dismissReminder
-            );
-            reminder.show();
-            // 记录提醒事件
-            stats.incrementReminderCount();
-        });
+    private void startPhase() {
+        tomatoTimeline = new Timeline(new KeyFrame(Duration.seconds(1), e -> {
+            if (currentSeconds > 0) {
+                currentSeconds--;
+            } else {
+                tomatoTimeline.stop();
+                Platform.runLater(this::showReminderForCurrentPhase);
+            }
+        }));
+        tomatoTimeline.setCycleCount(Timeline.INDEFINITE);
+        tomatoTimeline.play();
+        state = State.RUNNING;
+        isPostponing = false;
     }
 
-    /** 推迟10分钟 */
+    private void showReminderForCurrentPhase() {
+        closeCurrentReminder();
+
+        String message = isWorkPhase ? "🍅 工作结束，该休息一下啦！" : "☕ 休息结束，继续专注工作吧！";
+        currentReminder = new FullScreenReminder(
+                message,
+                this::postpone,
+                this::pauseResume,
+                this::dismissReminder
+        );
+        currentReminder.setOnHidden(() -> currentReminder = null);
+        currentReminder.show();}
+
+    private void closeCurrentReminder() {
+        if (currentReminder != null) {
+            currentReminder.close();
+            currentReminder = null;
+        }
+    }
+
     private void postpone() {
-        // 停止当前周期，新建一个10分钟的Timeline，结束后再次进入提醒
-        stop();
-        workTimeline = new Timeline(new KeyFrame(Duration.minutes(10), e -> showReminder()));
-        workTimeline.setCycleCount(1);
-        workTimeline.play();
-        currentPhaseStart = LocalDateTime.now();
-        stats.incrementPostponeCount();
+        if (isPostponing) return;
+
+        // 关闭当前提醒窗口
+        closeCurrentReminder();
+
+        // 停止番茄钟（如果正在运行）
+        if (state == State.RUNNING) {
+            pause();
+        }
+
+        // 停止已有的推迟计时
+        if (postponeTimeline != null) {
+            postponeTimeline.stop();
+        }
+
+        isPostponing = true;
+
+        // 启动10分钟推迟计时
+        postponeTimeline = new Timeline(new KeyFrame(Duration.seconds(10 * 60), e -> {
+            if (isPostponing) {
+                isPostponing = false;
+                // 10分钟后再次弹出相同阶段的提醒
+                Platform.runLater(this::showReminderForCurrentPhase);
+            }
+        }));
+        postponeTimeline.setCycleCount(1);
+        postponeTimeline.play();
     }
 
-    /** 暂停/继续（由全屏窗口调用，传入true表示暂停，false表示继续） */
     private void pauseResume(boolean doPause) {
         if (doPause) {
             pause();
@@ -117,17 +155,33 @@ public class ReminderService {
         }
     }
 
-    /** 关闭提醒（忽略本次） */
     private void dismissReminder() {
-        // 立即开始下一个周期
-        start();
+        // 停止推迟计时
+        if (postponeTimeline != null) {
+            postponeTimeline.stop();
+            postponeTimeline = null;
+        }
+        isPostponing = false;
+        closeCurrentReminder();
+        skipToNextPhase();
     }
 
-    public DataStats getStats() {
-        return stats;
+    private void skipToNextPhase() {
+        stopAllTimelines();
+        isWorkPhase = !isWorkPhase;
+        currentSeconds = isWorkPhase ? WORK_SECONDS : BREAK_SECONDS;
+        startPhase();
+    }
+    // 在ReminderService类中添加：
+    public int getCurrentSeconds() {
+        return currentSeconds;
     }
 
-    public Settings getSettings() {
-        return settings;
+    public boolean isWorkPhase() {
+        return isWorkPhase;
+    }
+
+    public String getPhaseName() {
+        return isWorkPhase ? "工作时间" : "休息时间";
     }
 }

@@ -1,6 +1,6 @@
 package com.lxwise.reminder.gui;
 
-import com.lxwise.reminder.core.model.ProjectInfoModel;
+import com.lxwise.reminder.model.ProjectInfoModel;
 import com.lxwise.reminder.utils.MessageUtils;
 import com.lxwise.reminder.utils.StateStore;
 import javafx.fxml.FXML;
@@ -18,7 +18,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.ResourceBundle;
 
 /**

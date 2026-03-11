@@ -1,6 +1,6 @@
 package com.lxwise.reminder;
 
-import com.lxwise.reminder.core.model.ReminderRecord;
+import com.lxwise.reminder.model.ReminderRecord;
 
 import java.io.*;
 import java.nio.file.Files;

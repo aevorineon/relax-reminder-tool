@@ -1,6 +1,8 @@
 package com.lxwise.reminder;
 
-import com.lxwise.reminder.gui.MainApp;
+import com.lxwise.reminder.gui.ReminderApplication;
+import com.lxwise.reminder.utils.StateStore;
+import com.podigua.path.Paths;
 import javafx.application.Application;
 
 /**
@@ -12,6 +14,8 @@ public class AppLauncher
 {
     public static void main( String[] args )
     {
-        Application.launch(MainApp.class, args);
+        Paths.identifier(StateStore.PRODUCT);
+        System.setProperty("LOG_PATH", Paths.appLog());
+        Application.launch(ReminderApplication.class, args);
     }
 }

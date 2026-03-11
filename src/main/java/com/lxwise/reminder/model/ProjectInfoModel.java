@@ -1,4 +1,4 @@
-package com.lxwise.reminder.core.model;
+package com.lxwise.reminder.model;
 
 /**
  * @author lstar

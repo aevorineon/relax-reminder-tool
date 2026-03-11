@@ -1,4 +1,4 @@
-package com.lxwise.reminder.core.exception;
+package com.lxwise.reminder.exception;
 
 
 import com.lxwise.reminder.utils.StateStore;
