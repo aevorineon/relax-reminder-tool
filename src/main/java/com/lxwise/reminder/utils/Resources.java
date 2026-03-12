@@ -33,7 +33,7 @@ public class Resources {
      * @return {@link FXMLLoader}
      */
     public static FXMLLoader getLoader(String file) {
-        FXMLLoader loader = new FXMLLoader(Resources.getResource(file),StateStore.bundle());
+        FXMLLoader loader = new FXMLLoader(Resources.getResource(file));
         loadFile(loader);
         return loader;
 

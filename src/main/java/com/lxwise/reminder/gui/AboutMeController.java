@@ -41,8 +41,8 @@ public class AboutMeController {
     @FXML
     public void initialize() {
         nameLabel.setText("lxwise");
-        titleLabel.setText(StateStore.bundle().getString("about.me.author"));
-        titleLabel.setTooltip(new Tooltip(StateStore.bundle().getString("about.me.author")));
+        titleLabel.setText("全栈开发者 / Java & Vue爱好者 / Javafx开源社区贡献者");
+        titleLabel.setTooltip(new Tooltip("全栈开发者 / Java & Vue爱好者 / Javafx开源社区贡献者"));
 
         avatarImageView.setImage(new Image("/images/author.jpg", true));
         avatarImageView.setClip(createCircularClip());
@@ -54,9 +54,9 @@ public class AboutMeController {
         wechatLink.setOnAction(e -> copyAndMsg("1444073716"));
         emailLink.setOnAction(e -> copyAndMsg("1444073716@qq.com"));
 
-        Tooltip tip = new Tooltip(StateStore.bundle().getString("about.me.jump"));
+        Tooltip tip = new Tooltip("点击跳转");
         githubLink.setTooltip(tip); giteeLink.setTooltip(tip); csdnLink.setTooltip(tip);
-        String copyStr = StateStore.bundle().getString("about.me.copy");
+        String copyStr = "点击复制";
         qqLink.setTooltip(new Tooltip(copyStr));
         wechatLink.setTooltip(new Tooltip(copyStr));
         emailLink.setTooltip(new Tooltip(copyStr));
@@ -65,16 +65,15 @@ public class AboutMeController {
     }
 
     private void initProjects() {
-        ResourceBundle bundle = StateStore.bundle();
         List<ProjectInfoModel> projects = List.of(
                 new ProjectInfoModel("\uD83D\uDCD6 iris-blog", "https://gitee.com/lxwise/iris-blog_parent",
-                        bundle.getString("project.iris.description")),
+                       "鸢尾博客系统，基于Spring Boot+Vue3+TypeScript+Vite+JavaFx，支持移动端自适应，配有完备的前台和后台管理功能。后端使用Sa-Token进行权限管理，支持动态菜单权限、服务健康监控、数据流量统计，支持QQ、微博、码云、GitHub等三方登录。"),
                 new ProjectInfoModel("\uD83D\uDCE4 fx-updater", "https://gitee.com/lxwise/fx-updater",
-                        bundle.getString("project.fxupdater.description")),
+                        "JavaFx自动更新启动器，提供了一个一体化的方案来解决基于JavaFX框架并打包为独立桌面应用程序的应用的更新升级问题。"),
                 new ProjectInfoModel("\uD83D\uDCE1 elastic-desktop-manager", "https://gitee.com/lxwise/elastic-desktop-manager",
-                        bundle.getString("project.elastic.description")),
+                        "ES 数据可视化工具，elastic-desktop-manager是一款JavaFX写的elasticsearch查询管理工具。支持图形化界面构建复杂查询条件的简单查询,聚合查询,支持RESTAPI和SQL语句查询，支持ES的状态，性能，索引查询。"),
                 new ProjectInfoModel("🔧 jfx-maven-plugin", "https://gitee.com/lxwise/jfx-maven-plugin",
-                        bundle.getString("project.mavenplugin.description"))
+                        "Javafx打包插件，jfx-maven-plugin是一个基于Jpackage编写的打包插件。支持模块化和非模块化。支持一键打包全平台（Windows, Mac, Linux）可执行文件（app-image, exe, msi, rpm, deb, pkg, dmg）。")
         );
 
         for (ProjectInfoModel p : projects) {
@@ -93,7 +92,7 @@ public class AboutMeController {
 
             // 设置点击跳转
             projectBox.setOnMouseClicked(e -> openUrl(p.getUrl()));
-            Tooltip.install(projectBox, new Tooltip(bundle.getString("about.me.jump")));
+            Tooltip.install(projectBox, new Tooltip("点击跳转"));
             projectBox.setCursor(Cursor.HAND); // 鼠标悬浮变手形
 
             projectListBox.getChildren().add(projectBox);
@@ -113,7 +112,7 @@ public class AboutMeController {
         content.putString(text);
         clipboard.setContent(content);
 
-        MessageUtils.success(text+StateStore.bundle().getString("action.alert.copy.success"));
+        MessageUtils.success("已复制到剪切板");
 
     }
 

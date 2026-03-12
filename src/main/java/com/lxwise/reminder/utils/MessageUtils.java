@@ -57,18 +57,34 @@ public final class MessageUtils {
     // ==============================
 
     public static void success(String message) {
-        success(message, DEFAULT_DURATION, PopupPosition.TOP_CENTER_SCREEN);
+        success(message, DEFAULT_DURATION, PopupPosition.TOP_CENTER_STAGE);
     }
 
     public static void error(String message) {
-        error(message, DEFAULT_DURATION, PopupPosition.TOP_CENTER_SCREEN);
+        error(message, DEFAULT_DURATION, PopupPosition.TOP_CENTER_STAGE);
     }
 
     public static void warning(String message) {
-        warning(message, DEFAULT_DURATION, PopupPosition.TOP_CENTER_SCREEN);
+        warning(message, DEFAULT_DURATION, PopupPosition.TOP_CENTER_STAGE);
     }
 
     public static void info(String message) {
+        info(message, DEFAULT_DURATION, PopupPosition.TOP_CENTER_STAGE);
+    }
+
+    public static void successForScreen(String message) {
+        success(message, DEFAULT_DURATION, PopupPosition.TOP_CENTER_SCREEN);
+    }
+
+    public static void errorForScreen(String message) {
+        error(message, DEFAULT_DURATION, PopupPosition.TOP_CENTER_SCREEN);
+    }
+
+    public static void warningForScreen(String message) {
+        warning(message, DEFAULT_DURATION, PopupPosition.TOP_CENTER_SCREEN);
+    }
+
+    public static void infoForScreen(String message) {
         info(message, DEFAULT_DURATION, PopupPosition.TOP_CENTER_SCREEN);
     }
 

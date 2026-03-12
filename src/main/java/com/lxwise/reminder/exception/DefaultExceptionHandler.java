@@ -48,7 +48,7 @@ public class DefaultExceptionHandler implements Thread.UncaughtExceptionHandler 
         throwable.printStackTrace();
 
         Alert alert = new Alert(Alert.AlertType.ERROR);
-        alert.setTitle(StateStore.bundle().getString("alert.error.title"));
+        alert.setTitle("错误信息");
         alert.setHeaderText(null);
 
         // 处理 null 安全
@@ -66,7 +66,7 @@ public class DefaultExceptionHandler implements Thread.UncaughtExceptionHandler 
         try (StringWriter sw = new StringWriter(); PrintWriter printWriter = new PrintWriter(sw)) {
             throwable.printStackTrace(printWriter);
 
-            Label label = new Label(StateStore.bundle().getString("alert.error.title.stacktrace"));
+            Label label = new Label("详细信息:");
             TextArea textArea = new TextArea(sw.toString());
             textArea.setEditable(false);
             textArea.setWrapText(false);

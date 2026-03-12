@@ -78,7 +78,7 @@
     -fx-base: #f3f3f3;
 }
 
-/* ============== Win11 通用 ============== */
+/* ============== Win11效果 通用 ============== */
 .win11-header {
     -fx-padding: 20 0 12 0;
     -fx-background-color: transparent;
@@ -175,7 +175,22 @@
     -fx-padding: 12 0 0 0;
 }
 
-/* ====================== 一周统计 新增样式 ====================== */
+
+/* ====================== 自定义文案卡片 ====================== */
+.reminder-text-card {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 12;
+    -fx-padding: 32 28 28 28;
+    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.08), 16, 0, 0, 4);
+}
+
+.tall-textarea {
+    -fx-pref-height: 160;
+    -fx-min-height: 140;
+    -fx-font-size: 14px;
+}
+
+/* ====================== 一周统计 ====================== */
 
 /* 小摘要卡片（Win11 极简卡片） */
 .stat-card {
@@ -212,45 +227,6 @@
 .stat-unit {
     -fx-font-size: 13px;
     -fx-text-fill: #888888;
-}
-
-/* Win11 图表美化 */
-.win11-chart {
-    -fx-background-color: transparent;
-    -fx-background-radius: 8;
-    -fx-padding: 12;
-}
-
-.win11-chart .chart-plot-background {
-    -fx-background-color: #fafafa;
-}
-
-.win11-chart .chart-series-line {
-    -fx-stroke-width: 3px;
-    -fx-stroke: #0078D4;
-}
-
-.win11-chart .chart-legend {
-    -fx-font-size: 12px;
-}
-
-/* 导出按钮额外间距优化 */
-.export-report-button {
-    -fx-padding: 10 28;
-}
-
-/* ====================== 自定义文案卡片优化 ====================== */
-.reminder-text-card {
-    -fx-background-color: #ffffff;
-    -fx-background-radius: 12;
-    -fx-padding: 32 28 28 28;   /* 比普通卡片高很多 */
-    -fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.08), 16, 0, 0, 4);
-}
-
-.tall-textarea {
-    -fx-pref-height: 160;       /* 固定更高高度 */
-    -fx-min-height: 140;
-    -fx-font-size: 14px;
 }
 
 /* ====================== LineChart 现代化 Fluent 风格 ====================== */
@@ -301,8 +277,8 @@
     -fx-background-color: transparent;
 }
 
-/* Tooltip 现代化样式 */
-.tooltip {
+/* LineChart 节点 Tooltip 现代化样式 */
+.tooltip-reminder {
     -fx-background-color: rgba(255, 255, 255, 0.95);
     -fx-background-radius: 6;
     -fx-border-color: #0078D4;

@@ -19,7 +19,6 @@ public class StateStore {
     public static Stage stage;
     public static Pane pane;
     public static String[] args;
-    public static ResourceBundle RESOURCE_BUNDLE;
 
     public static Pane pane() {
         return pane;
@@ -34,9 +33,5 @@ public class StateStore {
 
     public static String[] args() {
         return args;
-    }
-
-    public static ResourceBundle bundle() {
-        return RESOURCE_BUNDLE;
     }
 }

@@ -1,6 +1,5 @@
 package com.lxwise.reminder;
 
-import com.lxwise.reminder.gui.ReminderApplication;
 import com.lxwise.reminder.utils.StateStore;
 import com.podigua.path.Paths;
 import javafx.application.Application;

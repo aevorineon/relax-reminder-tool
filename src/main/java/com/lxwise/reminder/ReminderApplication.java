@@ -1,13 +1,13 @@
-package com.lxwise.reminder.gui;
+package com.lxwise.reminder;
 
+import com.lxwise.reminder.client.SettingClient;
+import com.lxwise.reminder.exception.DefaultExceptionHandler;
+import com.lxwise.reminder.gui.ReminderService;
 import com.lxwise.reminder.utils.DatasourceUtils;
 import com.lxwise.reminder.utils.Resources;
 import com.lxwise.reminder.utils.StateStore;
 import com.zaxxer.hikari.HikariDataSource;
-import javafx.animation.KeyFrame;
-import javafx.animation.Timeline;
 import javafx.application.Application;
-import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
@@ -18,11 +18,7 @@ import org.flywaydb.core.Flyway;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.swing.*;
-import java.awt.*;
 import java.util.Arrays;
-import java.util.Locale;
-import java.util.ResourceBundle;
 
 public class ReminderApplication extends Application {
 
@@ -34,13 +30,16 @@ public class ReminderApplication extends Application {
         logger.info("启动程序, properties:{}", System.getProperties());
         logger.info("启动程序, env:{}", System.getenv());
 
-//        HikariDataSource datasource = DatasourceUtils.getDatasource();
-//        Flyway flyway = Flyway.configure().dataSource(datasource).load();
-//        flyway.migrate();
+        HikariDataSource datasource = DatasourceUtils.getDatasource();
+        Flyway flyway = Flyway.configure().dataSource(datasource).load();
+        flyway.migrate();
+        SettingClient.get();
     }
 
     @Override
     public void start(Stage primaryStage) {
+
+        Thread.currentThread().setUncaughtExceptionHandler(new DefaultExceptionHandler(primaryStage));
         // 初始化提醒服务（默认间隔60分钟）
 //        reminderService = new ReminderService(1, "该站起来活动一下了！");
 

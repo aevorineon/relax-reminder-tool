@@ -29,7 +29,7 @@
 
         <!-- 开源项目 -->
         <VBox spacing="10" alignment="TOP_LEFT">
-            <Label text="%about.me.project" styleClass="section-title"/>
+            <Label text="📦 开源项目：" styleClass="section-title"/>
             <VBox fx:id="projectListBox" spacing="8"/>
         </VBox>
 
