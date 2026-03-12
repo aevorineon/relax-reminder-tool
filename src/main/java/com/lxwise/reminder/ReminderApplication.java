@@ -8,6 +8,7 @@ import com.lxwise.reminder.utils.Resources;
 import com.lxwise.reminder.utils.StateStore;
 import com.zaxxer.hikari.HikariDataSource;
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
@@ -41,10 +42,10 @@ public class ReminderApplication extends Application {
 
         Thread.currentThread().setUncaughtExceptionHandler(new DefaultExceptionHandler(primaryStage));
         // 初始化提醒服务（默认间隔60分钟）
-//        reminderService = new ReminderService(1, "该站起来活动一下了！");
+        reminderService = new ReminderService(1, "该站起来活动一下了！");
 
         // 启动计时器（开始工作周期）
-//        reminderService.start();
+        reminderService.start();
         // 关键：设置 Atlantafx 主题
         Application.setUserAgentStylesheet(
                 new atlantafx.base.theme.PrimerLight().getUserAgentStylesheet()
@@ -63,7 +64,7 @@ public class ReminderApplication extends Application {
         stage.initStyle(StageStyle.UNIFIED);
         stage.setScene(scene);
 
-        stage.getIcons().add(new Image("/images/elasticsearch.png"));
+        stage.getIcons().add(new Image("/images/logo.png"));
         stage.setTitle("久坐小管家");
         stage.setResizable(false);
 
@@ -86,7 +87,10 @@ public class ReminderApplication extends Application {
 
     @Override
     public void stop() throws Exception {
-
+        logger.info("退出程序,释放资源");
+        SettingClient.debounce().cancel();
+        Platform.exit();
+        System.exit(0);
     }
 
     public static void main(String[] args) {

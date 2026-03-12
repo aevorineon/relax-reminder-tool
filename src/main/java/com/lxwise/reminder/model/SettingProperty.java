@@ -1,5 +1,6 @@
 package com.lxwise.reminder.model;
 
+import com.lxwise.reminder.client.SettingClient;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleStringProperty;
@@ -14,6 +15,7 @@ public class SettingProperty {
     public SettingProperty() {
 
     }
+    public static final String DEFAULT_SOUND_FILE = "defaultSound.mp3";
 
     private String id = "1";
 
@@ -140,4 +142,27 @@ public class SettingProperty {
     }
 
 
+    public void addListener() {
+        this.reminderInterval.addListener((observable, oldValue, newValue) -> {
+            SettingClient.update(this);
+        });
+        this.relaxInterval.addListener((observable, oldValue, newValue) -> {
+            SettingClient.update(this);
+        });
+        this.relaxTips.addListener((observable, oldValue, newValue) -> {
+            SettingClient.update(this);
+        });
+        this.hideMode.addListener((observable, oldValue, newValue) -> {
+            SettingClient.update(this);
+        });
+        this.promptAudio.addListener((observable, oldValue, newValue) -> {
+            SettingClient.update(this);
+        });
+        this.audioAddress.addListener((observable, oldValue, newValue) -> {
+            SettingClient.update(this);
+        });
+        this.selfStart.addListener((observable, oldValue, newValue) -> {
+            SettingClient.update(this);
+        });
+    }
 }

@@ -2,8 +2,11 @@ package com.lxwise.reminder.client;
 
 import com.lxwise.reminder.model.SettingProperty;
 import com.lxwise.reminder.utils.DatasourceUtils;
+import com.lxwise.reminder.utils.Debounce;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.time.Duration;
 
 /**
  * @author lstar
@@ -11,19 +14,35 @@ import org.slf4j.LoggerFactory;
  * @description: 应用设置sql
  */
 public class SettingClient {
-    private final static String INSERT = "insert into setting(id,reminderInterval,relaxInterval,relaxTips,hideMode,promptAudio,audioAddress,selfStart) values ('1','%d','%d',%s,%s,%b,'%s','%b')";
-    private final static String UPDATE = "update setting set reminderInterval='%d',relaxInterval='%d',relaxTips=%s,hideMode=%s,promptAudio=%b,audioAddress='%s',selfStart='%b' where id='1'";
+    // 使用 ? 占位符，改为预编译语句
+    private final static String INSERT = "INSERT INTO setting(id, reminderInterval, relaxInterval, relaxTips, hideMode, promptAudio, audioAddress, selfStart) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+    private final static String UPDATE = "UPDATE setting SET reminderInterval=?, relaxInterval=?, relaxTips=?, hideMode=?, promptAudio=?, audioAddress=?, selfStart=? WHERE id='1'";
     private final static Logger logger = LoggerFactory.getLogger(SettingClient.class);
-
+    private final static Debounce DEBOUNCE = new Debounce(Duration.ofMillis(100));
     private static SettingProperty INSTANCE = null;
 
     static {
-        SettingProperty property = DatasourceUtils.query4Object("select * from setting where id='1'", SettingProperty.class);
+        SettingProperty property = DatasourceUtils.query4Object("SELECT * FROM setting WHERE id='1'", SettingProperty.class);
         if (property == null) {
             property = new SettingProperty();
-            DatasourceUtils.execute(String.format(INSERT, property.getReminderInterval(), property.getRelaxInterval(), property.getRelaxTips(), property.getHideMode(), property.getPromptAudio(), property.getAudioAddress(), property.getSelfStart()));
+            // 使用预编译插入
+            DatasourceUtils.execute(INSERT,
+                    "1",
+                    property.getReminderInterval(),
+                    property.getRelaxInterval(),
+                    property.getRelaxTips(),
+                    property.getHideMode(),
+                    property.getPromptAudio(),
+                    property.getAudioAddress(),
+                    property.getSelfStart()
+            );
         }
         INSTANCE = property;
+        INSTANCE.addListener();
+    }
+
+    public static Debounce debounce() {
+        return DEBOUNCE;
     }
 
     /**
@@ -32,8 +51,19 @@ public class SettingClient {
      * @param property 设置
      */
     public static void update(SettingProperty property) {
-        DatasourceUtils.execute(String.format(UPDATE,property.getReminderInterval(), property.getRelaxInterval(), property.getRelaxTips(), property.getHideMode(), property.getPromptAudio(), property.getAudioAddress(), property.getSelfStart()));
-        logger.info("更新配置:{}", property);
+        DEBOUNCE.execute(() -> {
+            // 使用预编译更新
+            DatasourceUtils.execute(UPDATE,
+                    property.getReminderInterval(),
+                    property.getRelaxInterval(),
+                    property.getRelaxTips(),
+                    property.getHideMode(),
+                    property.getPromptAudio(),
+                    property.getAudioAddress(),
+                    property.getSelfStart()
+            );
+            logger.info("更新配置:{}", property);
+        });
     }
 
     public static SettingProperty get() {

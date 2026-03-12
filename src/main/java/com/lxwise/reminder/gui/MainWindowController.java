@@ -4,14 +4,14 @@ import atlantafx.base.theme.Styles;
 import atlantafx.base.theme.Tweaks;
 import cn.hutool.core.util.StrUtil;
 import com.lxwise.reminder.Configuration;
+import com.lxwise.reminder.client.ReminderRecordClient;
 import com.lxwise.reminder.client.SettingClient;
-import com.lxwise.reminder.model.KeyValue;
-import com.lxwise.reminder.model.ReminderRecord;
-import com.lxwise.reminder.model.SettingProperty;
+import com.lxwise.reminder.model.*;
 import com.lxwise.reminder.utils.MessageUtils;
+import com.lxwise.reminder.utils.PagingControl;
 import com.lxwise.reminder.utils.Resources;
+import com.lxwise.reminder.utils.TableColumnUtils;
 import javafx.application.Platform;
-import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
@@ -19,21 +19,26 @@ import javafx.scene.Node;
 import javafx.scene.chart.LineChart;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.*;
-import javafx.scene.control.cell.PropertyValueFactory;
 
+import javafx.scene.layout.BorderPane;
 import javafx.scene.media.Media;
 import javafx.scene.media.MediaPlayer;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.material2.Material2MZ;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.net.URL;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
 
 public class MainWindowController implements Initializable {
+
+    private static Logger logger = LoggerFactory.getLogger(MainWindowController.class);
     // 基础设置UI组件
     //提醒间隔
     @FXML
@@ -76,23 +81,19 @@ public class MainWindowController implements Initializable {
     @FXML
     private CheckBox selfStartCheckBox;
 
-    @FXML
-    private Button saveConfigButton;
-
-
     // 提醒记录UI组件
     @FXML
-    private TableView<ReminderRecord> reminderRecordsTable;
+    public BorderPane tablePane;
     @FXML
-    private TableColumn<ReminderRecord, String> idColumn;
-    @FXML
-    private TableColumn<ReminderRecord, String> startTimeColumn;
-    @FXML
-    private TableColumn<ReminderRecord, String> endTimeColumn;
-    @FXML
-    private TableColumn<ReminderRecord, String> durationColumn;
+    private TableView<ReminderRecordProperty> reminderRecordsTable;
     @FXML
     private Button clearRecordsButton; // 清空记录按钮
+    // 分页控制器
+    private PagingControl pagingControl;
+    //记录分页模型
+    private final ReminderRecordModel viewModel = new ReminderRecordModel();
+
+    private ObservableList<ReminderRecordProperty> originalNodeData;
 
     @FXML
     private Label totalRemindersLabel, totalSitTimeLabel, achievementRateLabel, maxSitTimeLabel;
@@ -105,8 +106,8 @@ public class MainWindowController implements Initializable {
     private final SettingProperty config = SettingClient.get();
     private boolean isReminderRunning = false;
     private Timer timer; // 用于倒计时
-    private long startTimeMillis; // 提醒开始时间
-    private long nextReminderMillis; // 下次提醒时间
+    private LocalDateTime startTime; // 提醒开始时间
+    private LocalDateTime nextReminderTime; // 下次提醒时间
     private LocalDateTime currentReminderStartTime; // 当前提醒的开始时间
 
     private MediaPlayer mediaPlayer;      // 音频播放器
@@ -114,12 +115,10 @@ public class MainWindowController implements Initializable {
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
-        // 从配置加载设置
-        loadConfigToUI();
-
+        // 从数据库加载设置
+        loadConfigAndUi();
         // 设置监听器
         setupListeners();
-
         // 初始化标签显示
         updateIntervalLabel();
         if (countdownLabel != null) {
@@ -177,48 +176,76 @@ public class MainWindowController implements Initializable {
     // 初始化提醒记录表
     private void initializeReminderRecordsTable() {
         if (reminderRecordsTable == null) {
-            return; // FXML中未定义该组件
+            return;
         }
+        pagingControl = new PagingControl();
+        tablePane.setBottom(pagingControl);
+
+        // 序号列
+        TableColumn<ReminderRecordProperty, String> indexCol = new TableColumn<>("ID");
+        indexCol.setPrefWidth(10);
+        indexCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty ? null : String.valueOf(getIndex() + 1));
+            }
+        });
+        reminderRecordsTable.getColumns().add(indexCol);
+        List<TableColumn<ReminderRecordProperty, String>> columns =
+                TableColumnUtils.<ReminderRecordProperty>builder(ReminderRecordProperty.class)
+                        .columnNames(Map.of(
+                                "reminderStartTime", "提醒开始时间",
+                                "relaxStartTime", "休息开始时间",
+                                "createTime", "创建时间"
+                        ))
+                        .exclude("id", "method", "reminderEndTime", "relaxEndTime", "workTime", "relaxTime")
+                        .build();
+
+        reminderRecordsTable.getColumns().addAll(columns);
+
+        // 将表格 items 绑定到 viewModel 的 items
+        reminderRecordsTable.setItems(viewModel.getItems());
+
+        // 分页控件（已在 FXML 中定义，这里只需设置绑定和监听）
+        pagingControl.totalProperty().bind(viewModel.totalProperty());
+        viewModel.pageNumProperty().bindBidirectional(pagingControl.pageNumProperty());
+        viewModel.pageSizeProperty().bindBidirectional(pagingControl.pageSizeProperty());
+
+        // 监听 pageNum 和 pageSize 变化，重新加载数据
+        pagingControl.pageNumProperty().addListener((observable, oldValue, newValue) -> {
+            updateTableData();
+        });
+        pagingControl.pageSizeProperty().addListener((observable, oldValue, newValue) -> {
+            // 切换每页条数时，页码重置为第一页
+            viewModel.setPageNum(1);
+            updateTableData();
+        });
 
         reminderRecordsTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         reminderRecordsTable.setEditable(false);
         reminderRecordsTable.getStyleClass().addAll(Styles.BORDER_SUBTLE, Styles.STRIPED, Tweaks.EDGE_TO_EDGE);
-        // 设置表格列，先检查列是否为null
-        if (idColumn != null) {
-            idColumn.setCellValueFactory(new PropertyValueFactory<>("id"));
-        }
-        if (startTimeColumn != null) {
-            startTimeColumn.setCellValueFactory(new PropertyValueFactory<>("startTimeDisplay"));
-        }
-        if (startTimeColumn != null) {
-            startTimeColumn.setCellValueFactory(new PropertyValueFactory<>("startTimeDisplay"));
-        }
-        if (endTimeColumn != null) {
-            endTimeColumn.setCellValueFactory(new PropertyValueFactory<>("endTimeDisplay"));
-        }
-        if (durationColumn != null) {
-            durationColumn.setCellValueFactory(new PropertyValueFactory<>("durationDisplay"));
-        }
 
-        // 设置表格数据
+        // 初始加载数据
         refreshReminderRecordsTable();
     }
 
-    // 刷新提醒记录表
-    private void refreshReminderRecordsTable() {
-        if (reminderRecordsTable == null) {
-            return;
-        }
+    private void updateTableData() {
+        int pageNum = viewModel.getPageNum();
+        int pageSize = viewModel.getPageSize();
+        viewModel.loadData(pageNum, pageSize);
+    }
 
-        List<ReminderRecord> records = new ArrayList<>();
-        ObservableList<ReminderRecord> data = FXCollections.observableArrayList(records);
-        reminderRecordsTable.setItems(data);
+    private void refreshReminderRecordsTable() {
+        // 重置为第一页，重新加载数据
+        viewModel.setPageNum(1);
+        updateTableData();
     }
 
     // 从配置加载设置到UI
-    private void loadConfigToUI() {
-        reminderSlider.setValue(config.getReminderInterval());
+    private void loadConfigAndUi() {
         // 设置滑块范围为1-300分钟
+        reminderSlider.setValue(config.getReminderInterval());
         reminderSlider.setMin(1);
         reminderSlider.setMax(300);
         reminderSlider.setValue(Math.min(Math.max(reminderSlider.getValue(), 1), 300));
@@ -238,28 +265,12 @@ public class MainWindowController implements Initializable {
                 new KeyValue<>("MODE_EXERCISE", "肩颈操")
         );
         // 根据配置选中
-        String savedMode = config.getHideMode();
-        boolean found = false;
-        for (KeyValue<String> kv : popupModeComboBox.getItems()) {
-            if (kv.key().equals(savedMode)) {
-                popupModeComboBox.getSelectionModel().select(kv);
-                found = true;
-                break;
-            }
-        }
-        if (!found) {
-            popupModeComboBox.getSelectionModel().selectFirst(); // 默认选中第一个
-        }
-
-        popupModeComboBox.setOnAction(event -> {
-            KeyValue<String> selected = popupModeComboBox.getValue();
-            if (selected != null) {
-                String realKey = selected.key();
-                String label = selected.label();
-                System.out.println("逻辑键: " + realKey + ", 显示标签: " + label);
-                config.setHideMode(realKey);
-            }
-        });
+        popupModeComboBox.getSelectionModel().select(
+                popupModeComboBox.getItems().stream()
+                        .filter(kv -> kv.key().equals(config.getHideMode()))
+                        .findFirst()
+                        .orElse(popupModeComboBox.getItems().get(0))
+        );
 
         selfStartCheckBox.setSelected(config.getSelfStart());
     }
@@ -269,21 +280,40 @@ public class MainWindowController implements Initializable {
         // 滑块变化监听器
         reminderSlider.valueProperty().addListener((observable, oldValue, newValue) -> {
             updateIntervalLabel();
+            config.setReminderInterval(newValue.intValue());
         });
         // 滑块变化监听器
         relaxSlider.valueProperty().addListener((observable, oldValue, newValue) -> {
             updateIntervalLabel();
+            config.setRelaxInterval(newValue.intValue());
+        });
+
+        reminderTextArea.textProperty().addListener((observable, oldValue, newValue) -> {
+            config.setRelaxTips(newValue);
+        });
+
+        popupModeComboBox.setOnAction(event -> {
+            KeyValue<String> selected = popupModeComboBox.getValue();
+            if (selected != null) {
+                String realKey = selected.key();
+                config.setHideMode(realKey);
+            }
+        });
+        soundCheckBox.selectedProperty().addListener((obs, oldVal, newVal) -> {
+            config.setPromptAudio(newVal);
+        });
+        selfStartCheckBox.selectedProperty().addListener((obs, oldVal, newVal) -> {
+            config.setSelfStart(newVal);
         });
 
         // 开始提醒按钮点击事件
         startButton.setOnAction(event -> {
-            MessageUtils.success("开始提醒");
             startReminder();
         });
 
+
         // 停止提醒按钮点击事件
         stopButton.setOnAction(event -> {
-            MessageUtils.successForScreen("停止提醒");
             stopReminder();
         });
         // 试听音频按钮点击事件
@@ -293,41 +323,59 @@ public class MainWindowController implements Initializable {
         testSoundButton.getStyleClass().add(Styles.FLAT);
 
         testSoundButton.setOnAction(event -> {
-
-            // 如果 mediaPlayer 为空，先初始化（假设音频文件为固定资源）
-            if (mediaPlayer == null) {
-                // 请根据实际音频路径修改，这里示例从类路径加载
-                String audioPath = Resources.getResource("/media/sound_1.mp3").toExternalForm();
-                Media media = new Media(audioPath);
-                mediaPlayer = new MediaPlayer(media);
-                mediaPlayer.setVolume(0.8);
-                // 播放结束监听
-                mediaPlayer.setOnEndOfMedia(() -> {
-                    Platform.runLater(() -> {
-                        // 播放结束，图标恢复为播放
-                        testSoundButton.setGraphic(new FontIcon(Material2MZ.PLAY_ARROW));
-                        isPlaying = false;
-                    });
-                });
-
-                // 可选：错误处理
-                mediaPlayer.setOnError(() -> {
-                    Platform.runLater(() -> {
-                        testSoundButton.setGraphic(new FontIcon(Material2MZ.PLAY_ARROW));
-                        isPlaying = false;
-                    });
-                });
+            String audioUri = getSoundUri();   // 每次都取最新配置
+            if (StrUtil.isBlank(audioUri)) {
+                MessageUtils.error("音频文件未找到,请重试");
+                return;
             }
 
-            // 根据当前状态执行播放或暂停
-            if (mediaPlayer.getStatus() == MediaPlayer.Status.PLAYING) {
-                // 正在播放，点击则暂停
+            // 如果路径变了或第一次播放 → 重新创建 MediaPlayer
+            boolean needRecreate = (mediaPlayer == null) ||
+                    !mediaPlayer.getMedia().getSource().equals(audioUri);
+
+            if (needRecreate) {
+                if (mediaPlayer != null) {
+                    mediaPlayer.stop();
+                    mediaPlayer.dispose();
+                }
+
+                Media media = new Media(audioUri);
+                mediaPlayer = new MediaPlayer(media);
+                mediaPlayer.setVolume(0.8);
+
+                // 播放结束：重置到开头并恢复图标
+                mediaPlayer.setOnEndOfMedia(() -> Platform.runLater(() -> {
+                    mediaPlayer.stop(); // 将播放器重置到开头
+                    testSoundButton.setGraphic(new FontIcon(Material2MZ.PLAY_ARROW));
+                    isPlaying = false;
+                }));
+
+                // 错误处理
+                mediaPlayer.setOnError(() -> Platform.runLater(() -> {
+                    testSoundButton.setGraphic(new FontIcon(Material2MZ.PLAY_ARROW));
+                    isPlaying = false;
+                    logger.error("MediaPlayer error: " + mediaPlayer.getError());
+                }));
+            }
+
+            // 根据当前状态执行播放/暂停/继续
+            MediaPlayer.Status status = mediaPlayer.getStatus();
+            if (status == MediaPlayer.Status.PLAYING) {
+                // 正在播放 → 暂停
                 mediaPlayer.pause();
-                testSoundButton.setGraphic(new FontIcon(Material2MZ.PLAY_ARROW)); // 改为播放图标
-            } else {
-                // 暂停或停止状态，点击则播放
+                testSoundButton.setGraphic(new FontIcon(Material2MZ.PLAY_ARROW));
+                isPlaying = false;
+            } else if (status == MediaPlayer.Status.PAUSED) {
+                // 已暂停 → 继续播放
                 mediaPlayer.play();
-                testSoundButton.setGraphic(new FontIcon(Material2MZ.PAUSE)); // 改为暂停图标
+                testSoundButton.setGraphic(new FontIcon(Material2MZ.PAUSE));
+                isPlaying = true;
+            } else {
+                // 其他状态（STOPPED、READY 等）→ 从头播放
+                // 注意：由于 onEndOfMedia 中已调用 stop()，此时播放器已停在开头，直接 play 即可
+                mediaPlayer.play();
+                testSoundButton.setGraphic(new FontIcon(Material2MZ.PAUSE));
+                isPlaying = true;
             }
         });
 
@@ -344,16 +392,36 @@ public class MainWindowController implements Initializable {
             });
         }
 
-        // 保存配置按钮点击事件
-        saveConfigButton.setOnAction(event -> {
-            saveConfiguration();
-        });
-
         // 清空记录按钮点击事件
         if (clearRecordsButton != null) {
             clearRecordsButton.setOnAction(event -> {
                 clearReminderRecords();
             });
+        }
+    }
+
+    /**
+     * 获取提示音文件路径
+     *
+     * @return
+     */
+    private String getSoundUri() {
+        String customPath = config.getAudioAddress();
+
+        // 优先使用自定义的文件（绝对路径）
+        if (StrUtil.isNotBlank(customPath) && !customPath.contains(SettingProperty.DEFAULT_SOUND_FILE)) {
+            return new File(customPath).toURI().toString();
+        }
+
+        // 默认资源（resources/media/defaultSound.mp3）
+        try {
+
+            URL url = Resources.getResource("/media/" + SettingProperty.DEFAULT_SOUND_FILE);
+            return url.toExternalForm();
+        } catch (Exception e) {
+            MessageUtils.errorForScreen("音频文件未找到");
+            logger.error("音频文件未找到", e);
+            return null;
         }
     }
 
@@ -366,25 +434,10 @@ public class MainWindowController implements Initializable {
 
         confirmAlert.showAndWait().ifPresent(response -> {
             if (response == ButtonType.OK) {
-//                config.clearReminderRecords();
-
-                // 立即保存清空后的状态到文件
-                try {
-//                    config.saveReminderRecords();
-                    System.out.println("提醒记录已清空并保存到文件");
-                } catch (Exception e) {
-                    System.err.println("保存清空后的提醒记录失败：" + e.getMessage());
-                    e.printStackTrace();
-                }
-
+                ReminderRecordClient.clearRecords();
                 // 刷新表格显示
                 refreshReminderRecordsTable();
-
-                Alert infoAlert = new Alert(Alert.AlertType.INFORMATION);
-                infoAlert.setTitle("操作成功");
-                infoAlert.setHeaderText(null);
-                infoAlert.setContentText("提醒记录已清空！");
-                infoAlert.showAndWait();
+                MessageUtils.success("提醒记录已清空！");
             }
         });
     }
@@ -412,77 +465,30 @@ public class MainWindowController implements Initializable {
 
         if (selectedFile != null) {
             soundFilePath.setText(selectedFile.getAbsolutePath());
+            config.setAudioAddress(selectedFile.getAbsolutePath());
         }
     }
 
     // 恢复默认提示音
     private void restoreDefaultSound() {
-        soundFilePath.setText(Configuration.DEFAULT_SOUND_FILE);
-
-        // 显示操作成功提示
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("操作成功");
-        alert.setHeaderText(null);
-        alert.setContentText("已恢复默认提示音！");
-        alert.showAndWait();
-    }
-
-    // 保存配置
-    private void saveConfiguration() {
-//        // 获取UI中的设置值
-//        int interval = (int) intervalSlider.getValue();
-//        String reminderText = reminderTextArea.getText();
-//        String soundFile = soundFilePath.getText();
-//        boolean soundEnabled = soundCheckBox.isSelected();
-//        // 更新配置
-//        config.setReminderInterval(interval);
-//        config.setReminderText(reminderText);
-//        config.setSoundFile(soundFile);
-//        config.setSoundEnabled(soundEnabled);
-//        // 保存弹窗颜色配置
-//        if (popupModeComboBox != null) {
-//            KeyValue<String> selected = popupModeComboBox.getValue();
-//            if (selected != null) {
-//                String realKey = selected.key(); // 获取隐藏的逻辑值
-//                config.setPopupColor(realKey);
-//            }
-//
-//        }
-//
-//        // 保存提醒记录
-//        config.saveReminderRecords();
-//
-//        // 保存到配置文件
-//        config.saveConfiguration();
-//
-        // 显示保存成功提示
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("配置保存成功");
-        alert.setHeaderText(null);
-        alert.setContentText("您的配置已成功保存！");
-        alert.showAndWait();
-
-        // 如果提醒正在运行，可以考虑重启提醒以应用新配置
-        if (isReminderRunning) {
-            restartReminder();
+        if (mediaPlayer != null && mediaPlayer.getStatus() == MediaPlayer.Status.PLAYING) {
+            mediaPlayer.stop();
+            testSoundButton.setGraphic(new FontIcon(Material2MZ.PLAY_ARROW));
+            isPlaying = false;
         }
+
+        soundFilePath.setText(Configuration.DEFAULT_SOUND_FILE);
+        soundFilePath.setText(SettingProperty.DEFAULT_SOUND_FILE);
+        config.setAudioAddress(SettingProperty.DEFAULT_SOUND_FILE);
+        MessageUtils.success("已恢复默认提示音！");
     }
 
     // 开始提醒
     private void startReminder() {
-        // 从UI获取当前设置并应用
-        int interval = (int) reminderSlider.getValue();
-        String reminderText = reminderTextArea.getText();
-        boolean soundEnabled = soundCheckBox.isSelected();
-
-        // 更新配置
-        config.setReminderInterval(interval);
-        config.setRelaxTips(reminderText);
-        config.setPromptAudio(soundEnabled);
-
         // 记录当前提醒的开始时间
-        startTimeMillis = System.currentTimeMillis();
-        nextReminderMillis = startTimeMillis + interval * 60 * 1000;
+        int interval = config.getReminderInterval();
+        startTime = LocalDateTime.now();
+        nextReminderTime = startTime.plusMinutes(interval);
         currentReminderStartTime = LocalDateTime.now();
 
         // 启动倒计时
@@ -491,7 +497,7 @@ public class MainWindowController implements Initializable {
         isReminderRunning = true;
         startButton.setDisable(true);
         stopButton.setDisable(false);
-        System.out.println("开始提醒，间隔：" + interval + "分钟");
+        logger.info("开始提醒，间隔：{}分钟", interval);
     }
 
     // 启动倒计时
@@ -520,19 +526,20 @@ public class MainWindowController implements Initializable {
             return;
         }
 
-        long currentTime = System.currentTimeMillis();
-        long remainingTime = nextReminderMillis - currentTime;
+        LocalDateTime now = LocalDateTime.now();
+        Duration remaining = Duration.between(now, nextReminderTime); // 剩余时间
 
-        if (remainingTime <= 0) {
+        if (remaining.isNegative() || remaining.isZero()) {
             // 时间到，触发提醒
             triggerReminder();
 
             // 提醒后自动停止，不再自动开始下一轮
             stopReminder();
         } else {
-            // 计算剩余时间
-            long minutes = remainingTime / (60 * 1000);
-            long seconds = (remainingTime % (60 * 1000)) / 1000;
+            // 计算剩余分钟和秒数
+            long totalSeconds = remaining.getSeconds();
+            long minutes = totalSeconds / 60;
+            long seconds = totalSeconds % 60;
 
             countdownLabel.setText(String.format("距离下次提醒还有：%d分%d秒", minutes, seconds));
         }

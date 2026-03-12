@@ -117,14 +117,6 @@
                                 </VBox>
                             </VBox>
                         </ScrollPane>
-                        <HBox alignment="CENTER_RIGHT" style="-fx-padding: 16 32 8 0;">
-                            <Button fx:id="saveConfigButton"
-                                    style="-fx-font-weight: bold; -fx-background-color: #b0b9c2;"
-                                    styleClass="win11-button" text="保存配置"/>
-                            <VBox.margin>
-                                <Insets bottom="20.0" right="10.0"/>
-                            </VBox.margin>
-                        </HBox>
                     </VBox>
                 </Tab>
 
@@ -134,30 +126,11 @@
                         <VBox spacing="28" styleClass="content-area">
                             <Label styleClass="section-title" text="提醒记录列表"/>
                             <VBox styleClass="setting-card table-card">
-                                <TableView fx:id="reminderRecordsTable" prefHeight="420" styleClass="win11-table">
-                                    <columns>
-                                        <TableColumn prefWidth="20" text="id">
-                                            <cellValueFactory>
-                                                <PropertyValueFactory property="id"/>
-                                            </cellValueFactory>
-                                        </TableColumn>
-                                        <TableColumn prefWidth="190" text="开始时间">
-                                            <cellValueFactory>
-                                                <PropertyValueFactory property="startTimeDisplay"/>
-                                            </cellValueFactory>
-                                        </TableColumn>
-                                        <TableColumn prefWidth="190" text="结束时间">
-                                            <cellValueFactory>
-                                                <PropertyValueFactory property="endTimeDisplay"/>
-                                            </cellValueFactory>
-                                        </TableColumn>
-                                        <TableColumn prefWidth="130" text="持续时长">
-                                            <cellValueFactory>
-                                                <PropertyValueFactory property="durationDisplay"/>
-                                            </cellValueFactory>
-                                        </TableColumn>
-                                    </columns>
-                                </TableView>
+                                <BorderPane fx:id="tablePane" prefHeight="430.0" prefWidth="430.0">
+                                    <center>
+                                        <TableView fx:id="reminderRecordsTable" prefHeight="420" styleClass="win11-table"/>
+                                    </center>
+                                </BorderPane>
                             </VBox>
                             <HBox alignment="CENTER_LEFT">
                                 <Button fx:id="clearRecordsButton" style="-fx-background-color: #fd8182;"

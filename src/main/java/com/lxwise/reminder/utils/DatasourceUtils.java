@@ -118,8 +118,9 @@ public class DatasourceUtils {
      * int totalCount = DatasourceUtils.queryTotalCount(sql);
      */
     public static int queryTotalCount(String sql) {
-        String countSql = "SELECT COUNT(*) FROM (" + sql + ")";
-        logger.info("查询总数:{}", countSql);
-        return TEMPLATE.queryForObject(countSql, Integer.class);
+        logger.info("查询总数sql:{}", sql);
+        Integer count = TEMPLATE.queryForObject(sql, Integer.class);
+        logger.info("查询到总数:{}", count);
+        return count;
     }
 }
