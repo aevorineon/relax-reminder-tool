@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -118,5 +119,29 @@ public class ReminderRecordClient {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    /**
+     * 获取指定日期范围内的每日提醒次数（按天分组）
+     */
+    public static List<Map<String, Object>> getDailyReminderCounts(String startDate, String endDate) {
+        String sql = "SELECT date(reminderStartTime) as date, COUNT(*) as count " +
+                "FROM reminder_record WHERE method='REMINDER' " +
+                "AND date(reminderStartTime) BETWEEN ? AND ? " +
+                "GROUP BY date(reminderStartTime) ORDER BY date";
+        return DatasourceUtils.queryForList(sql, startDate, endDate);
+    }
+
+    /**
+     * 获取指定日期范围内的汇总统计
+     */
+    public static Map<String, Object> getSummaryStats(String startDate, String endDate) {
+        String sql = "SELECT COUNT(*) as totalReminders, " +
+                "SUM(workTime) as totalSitSeconds, " +
+                "MAX(workTime) as maxSitSeconds, " +
+                "SUM(relaxTime) as totalRelaxSeconds " +
+                "FROM reminder_record WHERE method='REMINDER' " +
+                "AND date(reminderStartTime) BETWEEN ? AND ?";
+        return DatasourceUtils.queryForObject(sql, startDate, endDate);
     }
 }

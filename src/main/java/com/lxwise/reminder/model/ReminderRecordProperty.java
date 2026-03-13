@@ -13,15 +13,36 @@ import java.time.format.DateTimeFormatter;
 public class ReminderRecordProperty {
     private String id;
     /**
-     * 类型：提醒/休息：REMINDER/POSTPONE
+     * 类型：提醒/推迟：REMINDER/POSTPONE
      */
     private final SimpleStringProperty method = new SimpleStringProperty("");
+    /**
+     * 提醒开始时间
+     */
     private final SimpleStringProperty reminderStartTime = new SimpleStringProperty("");
+    /**
+     * 提醒结束时间
+     */
     private final SimpleStringProperty reminderEndTime = new SimpleStringProperty("");
+    /**
+     * 休息开始时间
+     */
     private final SimpleStringProperty relaxStartTime = new SimpleStringProperty("");
+    /**
+     * 休息结束时间
+     */
     private final SimpleStringProperty relaxEndTime = new SimpleStringProperty("");
+    /**
+     * 工作耗时
+     */
     private final SimpleLongProperty workTime = new SimpleLongProperty(0);
+    /**
+     * 休息耗时
+     */
     private final SimpleLongProperty relaxTime = new SimpleLongProperty(0);
+    /**
+     * 创建时间
+     */
     private final SimpleStringProperty createTime = new SimpleStringProperty("");
     public String getId() {
         return id;

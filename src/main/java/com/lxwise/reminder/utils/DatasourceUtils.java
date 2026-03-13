@@ -13,6 +13,7 @@ import java.io.File;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Map;
 
 /**
  * @author lstar
@@ -122,5 +123,26 @@ public class DatasourceUtils {
         Integer count = TEMPLATE.queryForObject(sql, Integer.class);
         logger.info("查询到总数:{}", count);
         return count;
+    }
+
+    /**
+     * 查询返回 List<Map<String, Object>>
+     */
+    public static List<Map<String, Object>> queryForList(String sql, Object... args) {
+        logger.info("查询列表Map: {}", sql);
+        return TEMPLATE.queryForList(sql, args);
+    }
+
+    /**
+     * 查询返回单个 Map，若无结果返回 null
+     */
+    public static Map<String, Object> queryForObject(String sql, Object... args) {
+        logger.info("查询单个对象Map: {}", sql);
+        try {
+            return TEMPLATE.queryForMap(sql, args);
+        } catch (Exception e) {
+            logger.error("查询无结果或异常", e);
+            return null;
+        }
     }
 }

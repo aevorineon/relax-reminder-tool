@@ -12,11 +12,13 @@ import com.lxwise.reminder.utils.PagingControl;
 import com.lxwise.reminder.utils.Resources;
 import com.lxwise.reminder.utils.TableColumnUtils;
 import javafx.application.Platform;
+import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.scene.Node;
 import javafx.scene.chart.LineChart;
+import javafx.scene.chart.PieChart;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.*;
 
@@ -33,7 +35,10 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.net.URL;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 public class MainWindowController implements Initializable {
@@ -95,10 +100,21 @@ public class MainWindowController implements Initializable {
 
     private ObservableList<ReminderRecordProperty> originalNodeData;
 
-    @FXML
-    private Label totalRemindersLabel, totalSitTimeLabel, achievementRateLabel, maxSitTimeLabel;
-    @FXML
-    private LineChart<String, Number> weeklyTrendChart;
+    // 新增字段
+    @FXML private TabPane tabPane;
+    @FXML private ToggleButton todayBtn, threeDaysBtn, sevenDaysBtn, oneMonthBtn;
+    @FXML private Label totalRemindersLabel, totalSitTimeLabel, achievementRateLabel, maxSitTimeLabel,totalPostponeLabel,avgSitTimeLabel;
+    @FXML private LineChart<String, Number> weeklyWorkTrendChart;
+    @FXML private LineChart<String, Number> weeklyPostponeTrendChart;
+
+    @FXML private PieChart workRestPieChart;
+    @FXML private Label reminderChangeLabel;
+    @FXML private Label reminderTrendIcon;
+    @FXML private Label sitTimeChangeLabel;
+    @FXML private Label sitTimeTrendIcon;
+
+    private ToggleGroup timeRangeGroup;
+    private boolean statsTabLoaded = false; // 懒加载标记
     @FXML
     private Button exportReportButton;
 
@@ -134,22 +150,190 @@ public class MainWindowController implements Initializable {
         stopButton.setDisable(true);
 
         // 动态刷新数据（推荐方式）
-        LineChart<String, Number> chart = weeklyTrendChart;
-        chart.getData().clear();
+//        LineChart<String, Number> chart = weeklyTrendChart;
+//        chart.getData().clear();
+//
+//        XYChart.Series<String, Number> series = new XYChart.Series<>();
+//        series.setName("提醒次数");
+//        series.getData().addAll(
+//                new XYChart.Data<>("周一", 5),
+//                new XYChart.Data<>("周二", 8),
+//                new XYChart.Data<>("周三", 3),
+//                new XYChart.Data<>("周四", 12),
+//                new XYChart.Data<>("周五", 7),
+//                new XYChart.Data<>("周六", 15),
+//                new XYChart.Data<>("周日", 9)
+//        );
+//        // 1. 添加数据
+//        chart.getData().add(series);
+//
+//        // 2. 为每个点绑定 Tooltip (简洁高效的方式)
+//        for (XYChart.Data<String, Number> data : series.getData()) {
+//            Node node = data.getNode();
+//            if (node != null) {
+//                // 创建提示文本
+//                String msg = String.format("%s: %d次", data.getXValue(), data.getYValue().intValue());
+//                Tooltip tooltip = new Tooltip(msg);
+//                tooltip.getStyleClass().add("tooltip-reminder");
+//
+//                // 性能优化：设置显示延迟（可选）
+//                tooltip.setShowDelay(javafx.util.Duration.millis(100));
+//
+//                // 绑定到节点
+//                Tooltip.install(node, tooltip);
+//
+//                // 交互增强：鼠标移入缩放点效果
+//                node.setOnMouseEntered(e -> node.setScaleX(1.4));
+//                node.setOnMouseExited(e -> node.setScaleX(1.0));
+//            }
+//        }
+        // 初始化时间段选择按钮组（仅当 tab 已加载时才响应）
+        initTimeRangeSelector();
+
+        // 监听 Tab 切换，实现懒加载
+        tabPane.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
+            if (newTab != null && "一周统计".equals(newTab.getText())) {
+                if (!statsTabLoaded) {
+                    loadStatisticsForSelectedRange();
+                    statsTabLoaded = true;
+                }
+            }
+        });
+    }
+
+    private void initTimeRangeSelector() {
+        timeRangeGroup = new ToggleGroup();
+        todayBtn.setToggleGroup(timeRangeGroup);
+        threeDaysBtn.setToggleGroup(timeRangeGroup);
+        sevenDaysBtn.setToggleGroup(timeRangeGroup);
+        oneMonthBtn.setToggleGroup(timeRangeGroup);
+        todayBtn.setSelected(true);
+
+        timeRangeGroup.selectedToggleProperty().addListener((obs, oldVal, newVal) -> {
+            if (newVal != null && statsTabLoaded) {
+                loadStatisticsForSelectedRange();
+            }
+        });
+    }
+
+    private void loadStatisticsForSelectedRange() {
+        Toggle selected = timeRangeGroup.getSelectedToggle();
+        LocalDate endDate = LocalDate.now();
+        LocalDate startDate = determineStartDate(selected, endDate);
+        int days = (int) ChronoUnit.DAYS.between(startDate, endDate) + 1;
+
+        String startStr = startDate.format(DateTimeFormatter.ISO_LOCAL_DATE);
+        String endStr = endDate.format(DateTimeFormatter.ISO_LOCAL_DATE);
+
+        // 当前周期数据
+        Map<String, Object> summary = ReminderRecordClient.getSummaryStats(startStr, endStr);
+        updateSummaryCards(summary);
+        updatePieChart(summary); // 新增：更新饼图
+
+        // 上一周期数据
+        LocalDate prevStartDate = startDate.minusDays(days);
+        LocalDate prevEndDate = startDate.minusDays(1);
+        Map<String, Object> prevSummary = ReminderRecordClient.getSummaryStats(
+                prevStartDate.format(DateTimeFormatter.ISO_LOCAL_DATE),
+                prevEndDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
+        );
+        updateComparison(summary, prevSummary); // 新增：更新环比
+
+        // 每日趋势（不变）
+        List<Map<String, Object>> dailyCounts = ReminderRecordClient.getDailyReminderCounts(startStr, endStr);
+        updateTrendChart(dailyCounts, startDate, endDate);
+    }
+
+    // 更新饼图：总坐时 vs 总休息时间（单位：秒）
+    private void updatePieChart(Map<String, Object> summary) {
+        long workSeconds = toLong(summary.get("totalSitSeconds"));
+        long restSeconds = toLong(summary.get("totalRelaxSeconds"));
+
+        ObservableList<PieChart.Data> pieData = FXCollections.observableArrayList(
+                new PieChart.Data("坐时", workSeconds),
+                new PieChart.Data("休息", restSeconds)
+        );
+        workRestPieChart.setData(pieData);
+        workRestPieChart.setTitle(String.format("总计 %.1f 小时", (workSeconds + restSeconds) / 3600.0));
+    }
+
+    // 更新环比标签
+    private void updateComparison(Map<String, Object> current, Map<String, Object> previous) {
+        long curReminders = toLong(current.get("totalReminders"));
+        long prevReminders = toLong(previous.get("totalReminders"));
+        double reminderChange = prevReminders == 0 ? 0 : (curReminders - prevReminders) * 100.0 / prevReminders;
+        reminderChangeLabel.setText(String.format("%+.1f%%", reminderChange));
+        reminderTrendIcon.setText(reminderChange > 0 ? "↑" : reminderChange < 0 ? "↓" : "→");
+        reminderTrendIcon.setStyle(reminderChange > 0 ? "-fx-text-fill: #d32f2f;" :
+                reminderChange < 0 ? "-fx-text-fill: #388e3c;" : "-fx-text-fill: #757575;");
+
+        long curSit = toLong(current.get("totalSitSeconds"));
+        long prevSit = toLong(previous.get("totalSitSeconds"));
+        double sitChange = prevSit == 0 ? 0 : (curSit - prevSit) * 100.0 / prevSit;
+        sitTimeChangeLabel.setText(String.format("%+.1f%%", sitChange));
+        sitTimeTrendIcon.setText(sitChange > 0 ? "↑" : sitChange < 0 ? "↓" : "→");
+        sitTimeTrendIcon.setStyle(sitChange > 0 ? "-fx-text-fill: #d32f2f;" :
+                sitChange < 0 ? "-fx-text-fill: #388e3c;" : "-fx-text-fill: #757575;");
+    }
+
+    private LocalDate determineStartDate(Toggle selected, LocalDate endDate) {
+        if (selected == todayBtn) return endDate;
+        if (selected == threeDaysBtn) return endDate.minusDays(2);
+        if (selected == sevenDaysBtn) return endDate.minusDays(6);
+        return endDate.minusDays(29); // 一个月
+    }
+
+    // 安全转换：将可能的字符串转为 long
+    private long toLong(Object obj) {
+        if (obj == null) return 0L;
+        if (obj instanceof Number) return ((Number) obj).longValue();
+        try { return Long.parseLong(obj.toString()); } catch (NumberFormatException e) { return 0L; }
+    }
+
+    private double toDouble(Object obj) {
+        if (obj == null) return 0.0;
+        if (obj instanceof Number) return ((Number) obj).doubleValue();
+        try { return Double.parseDouble(obj.toString()); } catch (NumberFormatException e) { return 0.0; }
+    }
+
+    private void updateSummaryCards(Map<String, Object> summary) {
+        long totalReminders = toLong(summary.getOrDefault("totalReminders", 0));
+        long totalSitSeconds = toLong(summary.getOrDefault("totalSitSeconds", 0));
+        long maxSitSeconds = toLong(summary.getOrDefault("maxSitSeconds", 0));
+        long totalRelaxSeconds = toLong(summary.getOrDefault("totalRelaxSeconds", 0));
+
+        double totalSitHours = totalSitSeconds / 3600.0;
+        long maxSitMinutes = maxSitSeconds / 60;
+        double achievement = (totalSitSeconds == 0) ? 0 : (double) totalRelaxSeconds / totalSitSeconds * 100;
+
+        totalRemindersLabel.setText(String.valueOf(totalReminders));
+        totalSitTimeLabel.setText(String.format("%.1f", totalSitHours));
+        achievementRateLabel.setText(String.format("%.0f%%", achievement));
+        maxSitTimeLabel.setText(String.valueOf(maxSitMinutes));
+    }
+
+    private void updateTrendChart(List<Map<String, Object>> dailyCounts, LocalDate startDate, LocalDate endDate) {
+        Map<String, Number> countMap = new HashMap<>();
+        for (Map<String, Object> row : dailyCounts) {
+            String date = (String) row.get("date");
+            Number count = toLong(row.get("count"));
+            if (date != null) countMap.put(date, count);
+        }
 
         XYChart.Series<String, Number> series = new XYChart.Series<>();
         series.setName("提醒次数");
-        series.getData().addAll(
-                new XYChart.Data<>("周一", 5),
-                new XYChart.Data<>("周二", 8),
-                new XYChart.Data<>("周三", 3),
-                new XYChart.Data<>("周四", 12),
-                new XYChart.Data<>("周五", 7),
-                new XYChart.Data<>("周六", 15),
-                new XYChart.Data<>("周日", 9)
-        );
-        // 1. 添加数据
-        chart.getData().add(series);
+        DateTimeFormatter displayFormatter = DateTimeFormatter.ofPattern("MM-dd");
+
+        LocalDate current = startDate;
+        while (!current.isAfter(endDate)) {
+            String dateKey = current.format(DateTimeFormatter.ISO_LOCAL_DATE);
+            Number count = countMap.getOrDefault(dateKey, 0);
+            series.getData().add(new XYChart.Data<>(current.format(displayFormatter), count));
+            current = current.plusDays(1);
+        }
+
+        weeklyWorkTrendChart.getData().clear();
+        weeklyWorkTrendChart.getData().add(series);
 
         // 2. 为每个点绑定 Tooltip (简洁高效的方式)
         for (XYChart.Data<String, Number> data : series.getData()) {

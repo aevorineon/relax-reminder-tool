@@ -45,7 +45,7 @@ public class ReminderApplication extends Application {
         reminderService = new ReminderService(1, "该站起来活动一下了！");
 
         // 启动计时器（开始工作周期）
-        reminderService.start();
+//        reminderService.start();
         // 关键：设置 Atlantafx 主题
         Application.setUserAgentStylesheet(
                 new atlantafx.base.theme.PrimerLight().getUserAgentStylesheet()
