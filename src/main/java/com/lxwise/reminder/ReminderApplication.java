@@ -24,7 +24,7 @@ import java.util.Arrays;
 public class ReminderApplication extends Application {
 
     private static Logger logger = LoggerFactory.getLogger(ReminderApplication.class);
-    private ReminderService reminderService;
+
     @Override
     public void init() throws Exception {
         logger.info("启动程序, args:{}", Arrays.toString(StateStore.args()));
@@ -41,11 +41,6 @@ public class ReminderApplication extends Application {
     public void start(Stage primaryStage) {
 
         Thread.currentThread().setUncaughtExceptionHandler(new DefaultExceptionHandler(primaryStage));
-        // 初始化提醒服务（默认间隔60分钟）
-        reminderService = new ReminderService(1, "该站起来活动一下了！");
-
-        // 启动计时器（开始工作周期）
-//        reminderService.start();
         // 关键：设置 Atlantafx 主题
         Application.setUserAgentStylesheet(
                 new atlantafx.base.theme.PrimerLight().getUserAgentStylesheet()

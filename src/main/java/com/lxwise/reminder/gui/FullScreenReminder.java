@@ -1,206 +1,3 @@
-//package com.lxwise.reminder.gui;
-//
-//import com.lxwise.reminder.utils.MessageUtils;
-//import javafx.animation.KeyFrame;
-//import javafx.animation.Timeline;
-//import javafx.application.Platform;
-//import javafx.geometry.Pos;
-//import javafx.geometry.Rectangle2D;
-//import javafx.scene.Scene;
-//import javafx.scene.control.Button;
-//import javafx.scene.control.Label;
-//import javafx.scene.layout.StackPane;
-//import javafx.scene.layout.VBox;
-//import javafx.stage.Screen;
-//import javafx.stage.Stage;
-//import javafx.stage.StageStyle;
-//import javafx.util.Duration;
-//
-//import java.util.function.Consumer;
-//
-//public class FullScreenReminder {
-//
-//    private final String message;
-//    private final Runnable postponeAction;
-//    private final Consumer<Boolean> pauseResumeAction;
-//    private final Runnable dismissAction;
-//    private Stage stage;
-//    private Timeline countdownTimeline;
-//    private int remainingSeconds = 600;
-//    private Label countdownLabel;
-//    private Button pauseResumeBtn;
-//
-//    public FullScreenReminder(String message,
-//                              Runnable postponeAction,
-//                              Consumer<Boolean> pauseResumeAction,
-//                              Runnable dismissAction) {
-//        this.message = message;
-//        this.postponeAction = postponeAction;
-//        this.pauseResumeAction = pauseResumeAction;
-//        this.dismissAction = dismissAction;
-//    }
-//
-//    public void show() {
-//        if (stage != null && stage.isShowing()) {
-//            return;
-//        }
-//
-//        // 1. 计算所有屏幕的联合边界（覆盖所有显示器）
-//        double minX = Double.POSITIVE_INFINITY;
-//        double minY = Double.POSITIVE_INFINITY;
-//        double maxX = Double.NEGATIVE_INFINITY;
-//        double maxY = Double.NEGATIVE_INFINITY;
-//
-//        for (Screen screen : Screen.getScreens()) {
-//            Rectangle2D bounds = screen.getBounds();
-//            minX = Math.min(minX, bounds.getMinX());
-//            minY = Math.min(minY, bounds.getMinY());
-//            maxX = Math.max(maxX, bounds.getMaxX());
-//            maxY = Math.max(maxY, bounds.getMaxY());
-//        }
-//
-//        double width = maxX - minX;
-//        double height = maxY - minY;
-//
-//        // 2. 计算主屏幕的视觉中心（相对于联合窗口的坐标）
-//        Screen primaryScreen = Screen.getPrimary();
-//        Rectangle2D primaryBounds = primaryScreen.getVisualBounds(); // 排除任务栏等区域
-//        double primaryCenterX = primaryBounds.getMinX() + primaryBounds.getWidth() / 2;
-//        double primaryCenterY = primaryBounds.getMinY() + primaryBounds.getHeight() / 2;
-//
-//        // 主屏幕中心在联合窗口中的坐标
-//        double sceneCenterX = primaryCenterX - minX;
-//        double sceneCenterY = primaryCenterY - minY;
-//
-//        // 联合窗口自身的中心坐标
-//        double unionCenterX = width / 2;
-//        double unionCenterY = height / 2;
-//
-//        // 计算偏移量：将内容从联合窗口中心移动到主屏幕中心
-//        double offsetX = sceneCenterX - unionCenterX;
-//        double offsetY = sceneCenterY - unionCenterY;
-//
-//        // 3. 创建舞台（单个窗口，覆盖所有屏幕）
-//        stage = new Stage();
-//        stage.initStyle(StageStyle.UNDECORATED);
-//        stage.setAlwaysOnTop(true);          // 强制置顶
-//        stage.setX(minX);
-//        stage.setY(minY);
-//        stage.setWidth(width);
-//        stage.setHeight(height);
-//
-//        // 4. 构建UI：使用StackPane作为根，便于精确控制内容位置
-//        StackPane root = new StackPane();
-//        root.setStyle("-fx-background-color: rgba(0, 0, 0, 0.85);"); // 半透明黑色遮罩
-//
-//        // 内容容器VBox，内部元素居中排列
-//        VBox contentBox = new VBox(20);
-//        contentBox.setAlignment(Pos.CENTER);
-//        contentBox.setMaxSize(VBox.USE_PREF_SIZE, VBox.USE_PREF_SIZE); // 包裹内容
-//
-//        // 提示文字
-//        Label msgLabel = new Label(message);
-//        msgLabel.setStyle("-fx-font-size: 48px; -fx-text-fill: white;");
-//
-//        // 倒计时标签
-//        countdownLabel = new Label(formatTime(remainingSeconds));
-//        countdownLabel.setStyle("-fx-font-size: 36px; -fx-text-fill: lightgray;");
-//
-//        // 推迟10分钟按钮
-//        Button postponeBtn = new Button("推迟10分钟");
-//        postponeBtn.setStyle("-fx-font-size: 18px; -fx-padding: 10 20;");
-//        postponeBtn.setOnAction(e -> {
-//            close();
-//            postponeAction.run();
-//        });
-//
-//        // 暂停/继续按钮（文本会动态变化）
-//        pauseResumeBtn = new Button("暂停");
-//        pauseResumeBtn.setStyle("-fx-font-size: 18px; -fx-padding: 10 20;");
-//        pauseResumeBtn.setOnAction(e -> {
-//            if (pauseResumeBtn.getText().equals("暂停")) {
-//                pauseResumeAction.accept(true); // 暂停计时
-//                pauseResumeBtn.setText("继续");
-//                stopCountdown();
-//            } else {
-//                pauseResumeAction.accept(false); // 继续计时
-//                pauseResumeBtn.setText("暂停");
-//                startCountdown();
-//            }
-//
-//            MessageUtils.success("当前文字"+pauseResumeBtn.getText());
-//        });
-//
-//        // 忽略按钮
-//        Button dismissBtn = new Button("忽略");
-//        dismissBtn.setStyle("-fx-font-size: 18px; -fx-padding: 10 20;");
-//        dismissBtn.setOnAction(e -> {
-//            close();
-//            dismissAction.run();
-//        });
-//
-//        contentBox.getChildren().addAll(msgLabel, countdownLabel, postponeBtn, pauseResumeBtn, dismissBtn);
-//
-//        // 将内容容器放入根StackPane，并设置偏移量
-//        root.getChildren().add(contentBox);
-//        StackPane.setAlignment(contentBox, Pos.CENTER);        // 先居中于联合窗口
-//        contentBox.setTranslateX(offsetX);                     // 再偏移至主屏幕中心
-//        contentBox.setTranslateY(offsetY);
-//
-//        Scene scene = new Scene(root);
-//        stage.setScene(scene);
-//        stage.show();
-//
-//        // 5. 启动倒计时
-//        startCountdown();
-//    }
-//
-//    private void startCountdown() {
-//        if (countdownTimeline != null) {
-//            countdownTimeline.stop();
-//        }
-//        countdownTimeline = new Timeline(new KeyFrame(Duration.seconds(1), e -> {
-//            remainingSeconds--;
-//            if (remainingSeconds <= 0) {
-//                close();
-//                dismissAction.run(); // 倒计时结束自动忽略
-//            } else {
-//                updateCountdownLabel();
-//            }
-//        }));
-//        countdownTimeline.setCycleCount(Timeline.INDEFINITE);
-//        countdownTimeline.play();
-//    }
-//
-//    private void stopCountdown() {
-//        if (countdownTimeline != null) {
-//            countdownTimeline.stop();
-//        }
-//    }
-//
-//    private void updateCountdownLabel() {
-//        Platform.runLater(() -> {
-//            if (countdownLabel != null) {
-//                countdownLabel.setText(formatTime(remainingSeconds));
-//            }
-//        });
-//    }
-//
-//    private String formatTime(int seconds) {
-//        int mins = seconds / 60;
-//        int secs = seconds % 60;
-//        return String.format("%02d:%02d", mins, secs);
-//    }
-//
-//    private void close() {
-//        stopCountdown();
-//        if (stage != null) {
-//            stage.close();
-//            stage = null;
-//        }
-//    }
-//}
-
 package com.lxwise.reminder.gui;
 
 import javafx.animation.KeyFrame;
@@ -221,52 +18,91 @@ import javafx.stage.Modality;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
-import javafx.util.Duration;
-
-import java.util.function.Consumer;
 
 /**
- * 全屏提醒窗口（现代化样式，最终版）
+ * 全屏提醒组件（番茄钟/休息提醒）
+ *
+ * 设计目标：
+ * 1. 覆盖所有屏幕（多显示器支持）
+ * 2. 强提醒（阻止用户操作）
+ * 3. 提供沉浸式休息体验（动画 + 深色主题）
  */
 public class FullScreenReminder {
 
-    private static final String COLOR_ACCENT = "#2196F3";
-    private static final String COLOR_POSTPONE = "#FF9800";
-    private static final String COLOR_DISMISS = "#9E9E9E";
-    private static final String COLOR_BG = "rgba(255,255,255,0.85)";
-    private static final String COLOR_TEXT = "#1E1E1E";
+    /** 主色（倒计时、主按钮） */
+    private static final String COLOR_ACCENT = "#4FC3F7";
 
+    /** 推迟按钮颜色（橙色） */
+    private static final String COLOR_POSTPONE = "#FFB74D";
+
+    /** 忽略按钮颜色（灰色） */
+    private static final String COLOR_DISMISS = "#90A4AE";
+
+    /** 卡片背景色（深色玻璃风） */
+    private static final String COLOR_BG = "rgba(30,30,40,0.75)";
+
+    /** 主文案颜色 */
+    private static final String COLOR_TEXT = "#E3F2FD";
+
+    /** 提示文案（如：该休息了） */
     private final String message;
-    private final Runnable postponeAction;
-    private final Consumer<Boolean> pauseResumeAction;
-    private final Runnable dismissAction;
 
+    /** 核心业务服务（计时/暂停/恢复等） */
+    private final ReminderService reminderService;
+
+    /** 窗口对象 */
     private Stage stage;
-    private Timeline countdownTimeline;
-    private int remainingSeconds = 60;
+
+    /** 倒计时文本 */
     private Label countdownLabel;
+
+    /** 进度条 */
     private ProgressBar progressBar;
+
+    /** 暂停/继续按钮 */
     private Button pauseResumeBtn;
+
+    /** 窗口关闭回调 */
     private Runnable onHiddenCallback;
 
-    public FullScreenReminder(String message,
-                              Runnable postponeAction,
-                              Consumer<Boolean> pauseResumeAction,
-                              Runnable dismissAction) {
+    /** UI刷新定时器（每秒刷新） */
+    private Timeline uiTimeline;
+
+    /** 倒计时呼吸动画 */
+    private Timeline breathing;
+
+    /** 卡片浮动动画 */
+    private Timeline floatAnim;
+
+    /** 背景呼吸动画 */
+    private Timeline bgTimeline;
+
+
+    public FullScreenReminder(String message, ReminderService reminderService) {
         this.message = message;
-        this.postponeAction = postponeAction;
-        this.pauseResumeAction = pauseResumeAction;
-        this.dismissAction = dismissAction;
+        this.reminderService = reminderService;
     }
 
+    /**
+     * 设置窗口关闭后的回调
+     */
     public void setOnHidden(Runnable callback) {
         this.onHiddenCallback = callback;
     }
 
+    /**
+     * 显示全屏提醒
+     */
     public void show() {
+
+        // 防止重复创建窗口
         if (stage != null && stage.isShowing()) return;
 
-        // 计算联合边界和偏移量（原逻辑不变）
+        /**
+         * =========================
+         * 1. 计算所有屏幕的总区域（支持多显示器）
+         * =========================
+         */
         double minX = Double.POSITIVE_INFINITY;
         double minY = Double.POSITIVE_INFINITY;
         double maxX = Double.NEGATIVE_INFINITY;
@@ -280,171 +116,391 @@ public class FullScreenReminder {
             maxY = Math.max(maxY, bounds.getMaxY());
         }
 
+        // 总宽高（覆盖所有屏幕）
         double width = maxX - minX;
         double height = maxY - minY;
 
+        /**
+         * =========================
+         * 2. 计算主屏幕中心点（用于视觉居中）
+         * =========================
+         */
         Screen primaryScreen = Screen.getPrimary();
         Rectangle2D primaryBounds = primaryScreen.getVisualBounds();
+
         double primaryCenterX = primaryBounds.getMinX() + primaryBounds.getWidth() / 2;
         double primaryCenterY = primaryBounds.getMinY() + primaryBounds.getHeight() / 2;
 
+        // 转换为整体坐标系
         double sceneCenterX = primaryCenterX - minX;
         double sceneCenterY = primaryCenterY - minY;
+
+        // 整体中心
         double unionCenterX = width / 2;
         double unionCenterY = height / 2;
+
+        // 偏移量（让内容视觉上居中在主屏幕）
         double offsetX = sceneCenterX - unionCenterX;
         double offsetY = sceneCenterY - unionCenterY;
 
-        // 创建舞台
+        /**
+         * =========================
+         * 3. 创建窗口（透明 + 全屏）
+         * =========================
+         */
         stage = new Stage();
-        stage.initStyle(StageStyle.TRANSPARENT);
-        stage.setAlwaysOnTop(true);
+
+        stage.initStyle(StageStyle.TRANSPARENT); // 无边框透明窗口
+        stage.setAlwaysOnTop(true);              // 置顶
+
+        // 覆盖所有屏幕
         stage.setX(minX);
         stage.setY(minY);
         stage.setWidth(width);
         stage.setHeight(height);
+
+        // 窗口关闭回调
         stage.setOnHidden(e -> {
             if (onHiddenCallback != null) {
                 onHiddenCallback.run();
             }
         });
 
-        // 构建 UI
+        /**
+         * =========================
+         * 4. 根布局（背景层）
+         * =========================
+         */
         StackPane root = new StackPane();
-        root.setStyle("-fx-background-color: rgba(0, 0, 0, 0.5);");
 
+        // 深色渐变背景（沉浸式）
+        root.setStyle(
+                "-fx-background-color: linear-gradient(to bottom, #0f2027, #203a43, #2c5364);"
+        );
+
+        /**
+         * =========================
+         * 5. 中央卡片（操作区）
+         * =========================
+         */
         VBox card = new VBox(20);
         card.setAlignment(Pos.CENTER);
         card.setMaxSize(500, 450);
+
+        // 深色玻璃卡片风格
         card.setStyle(
-                "-fx-background-color: " + COLOR_BG + ";" +
-                        "-fx-background-radius: 30;" +
-                        "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.3), 30, 0, 0, 10);" +
-                        "-fx-border-color: rgba(255,255,255,0.3);" +
-                        "-fx-border-radius: 30;" +
-                        "-fx-border-width: 1;" +
-                        "-fx-padding: 40;"
+                "-fx-background-color: linear-gradient(to bottom right, rgba(40,40,55,0.9), rgba(25,25,40,0.95));" +
+                        "-fx-background-radius:30;" +
+                        "-fx-effect:dropshadow(gaussian,rgba(0,0,0,0.8),50,0,0,20);" +
+                        "-fx-border-color:rgba(255,255,255,0.08);" +
+                        "-fx-border-radius:30;" +
+                        "-fx-border-width:1;" +
+                        "-fx-padding:40;"
         );
 
+        /**
+         * =========================
+         * 6. 顶部提示文案（超大字体）
+         * =========================
+         */
         Label msgLabel = new Label(message);
-        msgLabel.setFont(Font.font("System", 28));
-        msgLabel.setTextFill(Color.web(COLOR_TEXT));
+
+        msgLabel.setTextFill(Color.web("#B3E5FC"));
+
+        msgLabel.setStyle(
+                "-fx-font-family: System;" +
+                        "-fx-font-size: 70px;" +     // 超大字体（远距离可见）
+                        "-fx-font-weight: 700;" +    // 加粗（增强提醒感）
+                        "-fx-letter-spacing: 1px;" +
+                        "-fx-text-fill: linear-gradient(to right, #E1F5FE, #81D4FA);" +
+                        "-fx-effect: dropshadow(gaussian, rgba(79,195,247,0.6), 25, 0.4, 0, 0);" // 发光效果
+        );
+
         msgLabel.setWrapText(true);
         msgLabel.setAlignment(Pos.CENTER);
 
-        countdownLabel = new Label(formatTime(remainingSeconds));
+        /**
+         * =========================
+         * 7. 倒计时显示
+         * =========================
+         */
+        countdownLabel = new Label(reminderService.formatTime());
         countdownLabel.setFont(Font.font("System", 48));
-        countdownLabel.setTextFill(Color.web(COLOR_ACCENT));
+        countdownLabel.setTextFill(Color.web("#81D4FA"));
 
+        /**
+         * =========================
+         * 8. 进度条
+         * =========================
+         */
         progressBar = new ProgressBar(1.0);
         progressBar.setPrefWidth(350);
         progressBar.setPrefHeight(8);
+
         progressBar.setStyle(
-                "-fx-accent: " + COLOR_ACCENT + ";" +
-                        "-fx-control-inner-background: rgba(0,0,0,0.1);" +
+                "-fx-accent: linear-gradient(to right, #4facfe, #00f2fe);" +
+                        "-fx-control-inner-background: rgba(255,255,255,0.08);" +
                         "-fx-background-radius: 10;"
         );
 
+        /**
+         * =========================
+         * 9. 按钮通用样式
+         * =========================
+         */
         String buttonBaseStyle =
-                "-fx-background-radius: 30;" +
-                        "-fx-font-size: 16px;" +
-                        "-fx-font-weight: bold;" +
-                        "-fx-cursor: hand;" +
-                        "-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.1), 5, 0, 0, 2);" +
-                        "-fx-padding: 10 25;";
+                "-fx-background-radius:25;" +
+                        "-fx-font-size:15px;" +
+                        "-fx-font-weight:500;" +
+                        "-fx-text-fill:white;" +
+                        "-fx-cursor:hand;" +
+                        "-fx-background-insets:0;" +
+                        "-fx-effect:dropshadow(gaussian,rgba(0,0,0,0.4),10,0,0,3);" +
+                        "-fx-padding:10 30;";
 
+        /**
+         * 推迟按钮
+         */
         Button postponeBtn = createStyledButton("推迟10分钟", COLOR_POSTPONE, buttonBaseStyle);
         postponeBtn.setOnAction(e -> {
             close();
-            postponeAction.run();
+            reminderService.postpone();
         });
 
+        /**
+         * 暂停/继续按钮（状态切换）
+         */
         pauseResumeBtn = createStyledButton("暂停", COLOR_ACCENT, buttonBaseStyle);
+
         pauseResumeBtn.setOnAction(e -> {
+
             if (pauseResumeBtn.getText().equals("暂停")) {
-                pauseResumeAction.accept(true);
+
+                reminderService.pause();
                 pauseResumeBtn.setText("继续");
-                pauseResumeBtn.setStyle(buttonBaseStyle + "-fx-background-color: #607D8B; -fx-text-fill: white;");
-                stopCountdown();
+
+                // 切换为灰色（暂停状态）
+                pauseResumeBtn.setStyle(
+                        buttonBaseStyle +
+                                "-fx-background-color:#607D8B;" +
+                                "-fx-text-fill:white;"
+                );
+
             } else {
-                pauseResumeAction.accept(false);
+
+                reminderService.resume();
                 pauseResumeBtn.setText("暂停");
-                pauseResumeBtn.setStyle(buttonBaseStyle + "-fx-background-color: " + COLOR_ACCENT + "; -fx-text-fill: white;");
-                startCountdown();
+
+                // 恢复主色
+                pauseResumeBtn.setStyle(
+                        buttonBaseStyle +
+                                "-fx-background-color:" + COLOR_ACCENT + ";" +
+                                "-fx-text-fill:white;"
+                );
             }
         });
 
+        /**
+         * 忽略按钮
+         */
         Button dismissBtn = createStyledButton("忽略", COLOR_DISMISS, buttonBaseStyle);
         dismissBtn.setOnAction(e -> {
             close();
-            dismissAction.run();
+            reminderService.dismiss();
         });
 
-        card.getChildren().addAll(msgLabel, countdownLabel, progressBar, postponeBtn, pauseResumeBtn, dismissBtn);
+        /**
+         * =========================
+         * 10. 组装UI
+         * =========================
+         */
+        card.getChildren().addAll(
+                countdownLabel,
+                progressBar,
+                postponeBtn,
+                pauseResumeBtn,
+                dismissBtn
+        );
 
-        root.getChildren().add(card);
+        VBox content = new VBox(200, msgLabel, card);
+        content.setAlignment(Pos.CENTER);
+        root.getChildren().add(content);
+
         StackPane.setAlignment(card, Pos.CENTER);
-        card.setTranslateX(offsetX);
-        card.setTranslateY(offsetY);
 
+        // 偏移，使内容居中主屏幕
+        content.setTranslateX(offsetX);
+        content.setTranslateY(offsetY);
+
+        /**
+         * =========================
+         * 11. 场景设置
+         * =========================
+         */
         Scene scene = new Scene(root);
         scene.setFill(Color.TRANSPARENT);
+
         stage.initModality(Modality.APPLICATION_MODAL);
+
+        // 拦截所有键盘事件（防止用户操作）
         scene.addEventFilter(KeyEvent.ANY, KeyEvent::consume);
+
         stage.setScene(scene);
         stage.show();
 
-        startCountdown();
+        /**
+         * =========================
+         * 12. 启动动画 & 刷新
+         * =========================
+         */
+        startUiUpdater();              // UI刷新（倒计时/进度）
+        startBackgroundAnimation(root); // 背景呼吸动画
+        startCardFloatAnimation(card); // 卡片浮动
+        startBreathingAnimation(countdownLabel); // 倒计时呼吸
     }
 
+    /**
+     * 倒计时呼吸动画
+     * @param label
+     */
+    private void startBreathingAnimation(Label label) {
+
+         breathing = new Timeline(
+                new KeyFrame(javafx.util.Duration.seconds(0),
+                        new javafx.animation.KeyValue(label.scaleXProperty(), 1),
+                        new javafx.animation.KeyValue(label.scaleYProperty(), 1)
+                ),
+                new KeyFrame(javafx.util.Duration.seconds(1.5),
+                        new javafx.animation.KeyValue(label.scaleXProperty(), 1.08),
+                        new javafx.animation.KeyValue(label.scaleYProperty(), 1.08)
+                )
+        );
+
+        breathing.setAutoReverse(true);
+        breathing.setCycleCount(Timeline.INDEFINITE);
+        breathing.play();
+    }
+
+    /**
+     * 卡片浮动动画
+     * @param card
+     */
+
+    private void startCardFloatAnimation(VBox card) {
+
+         floatAnim = new Timeline(
+                new KeyFrame(javafx.util.Duration.seconds(0),
+                        new javafx.animation.KeyValue(card.translateYProperty(), 0)),
+                new KeyFrame(javafx.util.Duration.seconds(3),
+                        new javafx.animation.KeyValue(card.translateYProperty(), -10))
+        );
+
+        floatAnim.setAutoReverse(true);
+        floatAnim.setCycleCount(Timeline.INDEFINITE);
+        floatAnim.play();
+    }
+
+    /**
+     * 背景呼吸动画
+     * @param root
+     */
+    private void startBackgroundAnimation(StackPane root) {
+
+         bgTimeline = new Timeline(
+                new KeyFrame(javafx.util.Duration.seconds(0), e ->
+                        root.setStyle("-fx-background-color: linear-gradient(to bottom, #0f2027, #203a43, #2c5364);")
+                ),
+                new KeyFrame(javafx.util.Duration.seconds(8), e ->
+                        root.setStyle("-fx-background-color: linear-gradient(to bottom, #1c1c2b, #2c3e50, #4ca1af);")
+                )
+        );
+
+        bgTimeline.setAutoReverse(true);
+        bgTimeline.setCycleCount(Timeline.INDEFINITE);
+        bgTimeline.play();
+    }
+
+    /**
+     * 刷新UI
+     */
+    private void startUiUpdater() {
+
+        uiTimeline = new Timeline(
+                new KeyFrame(javafx.util.Duration.seconds(1), e -> {
+
+                    countdownLabel.setText(reminderService.formatTime());
+
+                    int total = reminderService.isWorkPhase()
+                            ? reminderService.getWorkSeconds()
+                            : reminderService.getRelaxSeconds();
+
+                    progressBar.setProgress(
+                            (double) reminderService.getCurrentSeconds() / total
+                    );
+
+                })
+        );
+
+        uiTimeline.setCycleCount(Timeline.INDEFINITE);
+        uiTimeline.play();
+    }
+
+    /**
+     * 创建按钮
+     * @param text
+     * @param color
+     * @param baseStyle
+     * @return
+     */
+
     private Button createStyledButton(String text, String color, String baseStyle) {
+
         Button btn = new Button(text);
-        btn.setStyle(baseStyle + "-fx-background-color: " + color + "; -fx-text-fill: white;");
-        btn.setOnMouseEntered(e -> btn.setStyle(baseStyle + "-fx-background-color: derive(" + color + ", -10%); -fx-text-fill: white;"));
-        btn.setOnMouseExited(e -> btn.setStyle(baseStyle + "-fx-background-color: " + color + "; -fx-text-fill: white;"));
-        btn.setOnMousePressed(e -> btn.setStyle(baseStyle + "-fx-background-color: derive(" + color + ", -20%); -fx-text-fill: white; -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.2), 3, 0, 0, 1);"));
+
+        btn.setStyle(baseStyle + "-fx-background-color:" + color + ";-fx-text-fill:white;");
+
+        btn.setOnMouseEntered(e ->
+                btn.setStyle(baseStyle + "-fx-background-color:derive(" + color + ",-10%);-fx-text-fill:white;")
+        );
+
+        btn.setOnMouseExited(e ->
+                btn.setStyle(baseStyle + "-fx-background-color:" + color + ";-fx-text-fill:white;")
+        );
+
+        btn.setOnMousePressed(e ->
+                btn.setStyle(baseStyle + "-fx-background-color:derive(" + color + ",-20%);-fx-text-fill:white;")
+        );
+
         return btn;
     }
 
-    private void startCountdown() {
-        if (countdownTimeline != null) countdownTimeline.stop();
-        countdownTimeline = new Timeline(new KeyFrame(Duration.seconds(1), e -> {
-            remainingSeconds--;
-            if (remainingSeconds <= 0) {
-                close();
-                dismissAction.run();
-            } else {
-                updateCountdownDisplay();
-            }
-        }));
-        countdownTimeline.setCycleCount(Timeline.INDEFINITE);
-        countdownTimeline.play();
-    }
-
-    private void stopCountdown() {
-        if (countdownTimeline != null) {
-            countdownTimeline.stop();
-        }
-    }
-
-    private void updateCountdownDisplay() {
-        Platform.runLater(() -> {
-            countdownLabel.setText(formatTime(remainingSeconds));
-            progressBar.setProgress(remainingSeconds / 60.0);
-        });
-    }
-
-    private String formatTime(int seconds) {
-        int mins = seconds / 60;
-        int secs = seconds % 60;
-        return String.format("%02d:%02d", mins, secs);
-    }
-
     public void close() {
-        stopCountdown();
+
+        if (uiTimeline != null) {
+            uiTimeline.stop();
+            uiTimeline = null;
+        }
+
+        if (breathing != null) {
+            breathing.stop();
+            breathing = null;
+        }
+
+
+        if (floatAnim != null) {
+            floatAnim.stop();
+            floatAnim = null;
+        }
+
+        if (bgTimeline != null) {
+            bgTimeline.stop();
+            bgTimeline = null;
+        }
+
         if (stage != null) {
             stage.close();
             stage = null;
         }
+
     }
 }

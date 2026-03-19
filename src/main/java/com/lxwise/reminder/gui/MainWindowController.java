@@ -149,44 +149,6 @@ public class MainWindowController implements Initializable {
         // 初始状态：停止按钮禁用
         stopButton.setDisable(true);
 
-        // 动态刷新数据（推荐方式）
-//        LineChart<String, Number> chart = weeklyTrendChart;
-//        chart.getData().clear();
-//
-//        XYChart.Series<String, Number> series = new XYChart.Series<>();
-//        series.setName("提醒次数");
-//        series.getData().addAll(
-//                new XYChart.Data<>("周一", 5),
-//                new XYChart.Data<>("周二", 8),
-//                new XYChart.Data<>("周三", 3),
-//                new XYChart.Data<>("周四", 12),
-//                new XYChart.Data<>("周五", 7),
-//                new XYChart.Data<>("周六", 15),
-//                new XYChart.Data<>("周日", 9)
-//        );
-//        // 1. 添加数据
-//        chart.getData().add(series);
-//
-//        // 2. 为每个点绑定 Tooltip (简洁高效的方式)
-//        for (XYChart.Data<String, Number> data : series.getData()) {
-//            Node node = data.getNode();
-//            if (node != null) {
-//                // 创建提示文本
-//                String msg = String.format("%s: %d次", data.getXValue(), data.getYValue().intValue());
-//                Tooltip tooltip = new Tooltip(msg);
-//                tooltip.getStyleClass().add("tooltip-reminder");
-//
-//                // 性能优化：设置显示延迟（可选）
-//                tooltip.setShowDelay(javafx.util.Duration.millis(100));
-//
-//                // 绑定到节点
-//                Tooltip.install(node, tooltip);
-//
-//                // 交互增强：鼠标移入缩放点效果
-//                node.setOnMouseEntered(e -> node.setScaleX(1.4));
-//                node.setOnMouseExited(e -> node.setScaleX(1.0));
-//            }
-//        }
         // 初始化时间段选择按钮组（仅当 tab 已加载时才响应）
         initTimeRangeSelector();
 
@@ -713,55 +675,49 @@ public class MainWindowController implements Initializable {
         LocalDateTime now = LocalDateTime.now();
         Duration remaining = Duration.between(now, nextReminderTime); // 剩余时间
 
-        if (remaining.isNegative() || remaining.isZero()) {
-            // 时间到，触发提醒
-            triggerReminder();
 
-            // 提醒后自动停止，不再自动开始下一轮
-            stopReminder();
-        } else {
-            // 计算剩余分钟和秒数
-            long totalSeconds = remaining.getSeconds();
-            long minutes = totalSeconds / 60;
-            long seconds = totalSeconds % 60;
+        // 计算剩余分钟和秒数
+        long totalSeconds = remaining.getSeconds();
+        long minutes = totalSeconds / 60;
+        long seconds = totalSeconds % 60;
 
-            countdownLabel.setText(String.format("距离下次提醒还有：%d分%d秒", minutes, seconds));
-        }
-    }
-
-    // 触发提醒
-    private void triggerReminder() {
-        String reminderText = config.getRelaxTips();
-        boolean soundEnabled = config.getPromptAudio();
-
-        System.out.println("提醒触发：" + reminderText);
-
-        // 在提醒触发时创建并保存记录
-        if (currentReminderStartTime != null) {
-            LocalDateTime endTime = LocalDateTime.now();
-            ReminderRecord record = new ReminderRecord(currentReminderStartTime, endTime);
-//            config.addReminderRecord(record);
-            System.out.println("提醒记录已添加：" + record.getStartTimeString() + " - " + record.getEndTimeString());
-
-            // 立即保存记录到文件，避免数据丢失
-            try {
-//                config.saveReminderRecords();
-                System.out.println("提醒记录已保存到文件");
-            } catch (Exception e) {
-                System.err.println("保存提醒记录失败：" + e.getMessage());
-                e.printStackTrace();
-            }
-
-            // 刷新表格显示
-            refreshReminderRecordsTable();
-        }
-
-        // 播放声音
-        if (soundEnabled) {
-            String soundFile = config.getAudioAddress();
-        }
+        countdownLabel.setText(String.format("距离下次提醒还有：%d分%d秒", minutes, seconds));
 
     }
+
+//    // 触发提醒
+//    private void triggerReminder() {
+//        String reminderText = config.getRelaxTips();
+//        boolean soundEnabled = config.getPromptAudio();
+//
+//        System.out.println("提醒触发：" + reminderText);
+//
+//        // 在提醒触发时创建并保存记录
+//        if (currentReminderStartTime != null) {
+//            LocalDateTime endTime = LocalDateTime.now();
+//            ReminderRecord record = new ReminderRecord(currentReminderStartTime, endTime);
+////            config.addReminderRecord(record);
+//            System.out.println("提醒记录已添加：" + record.getStartTimeString() + " - " + record.getEndTimeString());
+//
+//            // 立即保存记录到文件，避免数据丢失
+//            try {
+////                config.saveReminderRecords();
+//                System.out.println("提醒记录已保存到文件");
+//            } catch (Exception e) {
+//                System.err.println("保存提醒记录失败：" + e.getMessage());
+//                e.printStackTrace();
+//            }
+//
+//            // 刷新表格显示
+//            refreshReminderRecordsTable();
+//        }
+//
+//        // 播放声音
+//        if (soundEnabled) {
+//            String soundFile = config.getAudioAddress();
+//        }
+//
+//    }
 
     // 停止提醒
     private void stopReminder() {
@@ -781,29 +737,11 @@ public class MainWindowController implements Initializable {
         if (currentReminderStartTime != null) {
             LocalDateTime endTime = LocalDateTime.now();
             ReminderRecord record = new ReminderRecord(currentReminderStartTime, endTime);
-//            config.addReminderRecord(record);
             currentReminderStartTime = null;
-
-            // 立即保存记录到文件
-            try {
-//                config.saveReminderRecords();
-                System.out.println("提醒记录已在停止时保存到文件");
-            } catch (Exception e) {
-                System.err.println("保存提醒记录失败：" + e.getMessage());
-                e.printStackTrace();
-            }
-
             // 添加记录后刷新表格显示
             refreshReminderRecordsTable();
         }
 
         System.out.println("停止提醒");
-    }
-
-
-    // 重启提醒（应用新配置）
-    private void restartReminder() {
-        stopReminder();
-        startReminder();
     }
 }
