@@ -1,15 +1,25 @@
 package com.lxwise.reminder.gui;
 
+import cn.hutool.core.util.StrUtil;
 import com.lxwise.reminder.model.SettingProperty;
+import com.lxwise.reminder.utils.MessageUtils;
+import com.lxwise.reminder.utils.Resources;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
+import javafx.scene.media.Media;
+import javafx.scene.media.MediaPlayer;
 import javafx.util.Duration;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+import java.io.File;
+import java.net.URL;
 import java.util.function.Consumer;
 
 public class ReminderService {
+    private static Logger logger = LoggerFactory.getLogger(ReminderService.class);
 
     private final SettingProperty config;
 
@@ -17,16 +27,25 @@ public class ReminderService {
 
     private int currentSeconds;
 
-    /** true=工作阶段 */
+    /**
+     * true=工作阶段
+     */
     private boolean isWorkPhase = true;
 
     private Consumer<Integer> tickListener;
     private Consumer<Boolean> phaseListener;
 
-    private FullScreenReminder currentReminder;
+    private BaseFullScreenOverlay currentReminder;
 
-    /** 防止phase重复触发 */
+    /**
+     * 防止phase重复触发
+     */
     private boolean phaseSwitching = false;
+
+    // 提示音播放器
+    private MediaPlayer mediaPlayer;
+    // 控制播放时长（和休息时间一致）
+    private Timeline audioStopTimeline;
 
     public ReminderService(SettingProperty config) {
         this.config = config;
@@ -47,6 +66,7 @@ public class ReminderService {
         });
 
     }
+
     private void onConfigChanged() {
 
         Platform.runLater(() -> {
@@ -112,12 +132,14 @@ public class ReminderService {
     public void pause() {
         if (timeline != null && timeline.getStatus() == Animation.Status.RUNNING) {
             timeline.pause();
+            mediaPlayer.pause();
         }
     }
 
     public void resume() {
         if (timeline != null && timeline.getStatus() != Animation.Status.RUNNING) {
             timeline.play();
+            mediaPlayer.play();
         }
     }
 
@@ -154,18 +176,20 @@ public class ReminderService {
             if (isWorkPhase) {
 
                 showBreakReminder();
+                isWorkPhase = false;
 
+                notifyPhase();
+
+                return;
             } else {
 
                 closeReminder();
 
             }
 
-            isWorkPhase = !isWorkPhase;
+            isWorkPhase = true;
 
-            currentSeconds = isWorkPhase
-                    ? config.getReminderInterval() * 60
-                    : config.getRelaxInterval() * 60;
+            currentSeconds = config.getReminderInterval() * 60;
 
             notifyPhase();
             notifyTick();
@@ -186,16 +210,40 @@ public class ReminderService {
 
     /* ---------------- Reminder Window ---------------- */
 
+
     private void showBreakReminder() {
 
         Platform.runLater(() -> {
 
             closeReminder();
 
-            currentReminder =
-                    new FullScreenReminder(config.getRelaxTips(), this);
+            if ("MODE_COUNTDOWN".equalsIgnoreCase(config.getHideMode())) {
 
+                currentReminder =
+                        new FullScreenReminder(config.getRelaxTips(), this);
+                // 用配置时间
+                currentSeconds = config.getRelaxInterval() * 60;
+            } else {
+            // 肩颈操模式
+                StretchFullScreenReal stretch =
+                        new StretchFullScreenReal(StretchFullScreenReal.Mode.FAST);
+
+                // 动画结束后进入工作阶段
+                stretch.setOnFinished(() -> Platform.runLater(() -> {
+                    finishRelaxPhase();
+                }));
+
+                currentReminder = stretch;
+
+                // 使用动画总时长
+                currentSeconds = stretch.getTotalDuration();
+            }
+            notifyTick();
             currentReminder.show();
+
+            if (config.getPromptAudio()) {
+                playRelaxSound();
+            }
         });
     }
 
@@ -209,9 +257,29 @@ public class ReminderService {
         }
     }
 
+    /**
+     * 休息阶段结束（肩颈操专用）
+     */
+    private void finishRelaxPhase() {
+
+        stopRelaxSound();
+
+        closeReminder();
+
+        isWorkPhase = true;
+
+        currentSeconds = config.getReminderInterval() * 60;
+
+        notifyPhase();
+        notifyTick();
+        resume();
+    }
+
     /* ---------------- Actions ---------------- */
 
     public void postpone() {
+
+        stopRelaxSound(); // 推迟时停止提示音
 
         // 强制切换为“工作阶段”
         isWorkPhase = true;
@@ -230,7 +298,7 @@ public class ReminderService {
     }
 
     public void dismiss() {
-
+        stopRelaxSound(); // 防止残留播放
         isWorkPhase = true;
 
         currentSeconds = config.getReminderInterval() * 60;
@@ -298,5 +366,98 @@ public class ReminderService {
         }
 
         return timeline.getStatus();
+    }
+
+
+    private void playRelaxSound() {
+
+        try {
+
+            String audioUri = getSoundUri();
+            if (audioUri == null) return;
+
+            // 1 释放旧播放器
+            if (mediaPlayer != null) {
+                mediaPlayer.stop();
+                mediaPlayer.dispose();
+            }
+
+            Media media = new Media(audioUri);
+            mediaPlayer = new MediaPlayer(media);
+
+            mediaPlayer.setVolume(0.6); // 略低一点，更适合休息氛围
+
+            // 2 循环播放（关键）
+            mediaPlayer.setCycleCount(MediaPlayer.INDEFINITE);
+
+            mediaPlayer.play();
+
+            // 3 控制播放时长 = 休息时间
+            int relaxSeconds = config.getRelaxInterval() * 60;
+
+            if (audioStopTimeline != null) {
+                audioStopTimeline.stop();
+            }
+
+            audioStopTimeline = new Timeline(
+                    new KeyFrame(Duration.seconds(relaxSeconds), e -> stopRelaxSound())
+            );
+
+            audioStopTimeline.setCycleCount(1);
+            audioStopTimeline.play();
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    private void stopRelaxSound() {
+
+        if (audioStopTimeline != null) {
+            audioStopTimeline.stop();
+            audioStopTimeline = null;
+        }
+
+        if (mediaPlayer != null) {
+            mediaPlayer.stop();
+            mediaPlayer.dispose();
+            mediaPlayer = null;
+        }
+    }
+
+    /**
+     * 获取提示音文件路径
+     *
+     * @return
+     */
+    public String getSoundUri() {
+        String customPath = config.getAudioAddress();
+
+        // 优先使用自定义的文件（绝对路径）
+        if (StrUtil.isNotBlank(customPath) && !customPath.contains(SettingProperty.DEFAULT_SOUND_FILE)) {
+            return new File(customPath).toURI().toString();
+        }
+
+        // 默认资源（resources/media/defaultSound.mp3）
+        try {
+
+            URL url = Resources.getResource("/media/" + SettingProperty.DEFAULT_SOUND_FILE);
+            return url.toExternalForm();
+        } catch (Exception e) {
+            MessageUtils.errorForScreen("音频文件未找到");
+            logger.error("音频文件未找到", e);
+            return null;
+        }
+    }
+
+
+    /**
+     * 🧪 测试：直接把时间清零（走完整onTick流程）
+     */
+    public void forceTimeout() {
+
+        Platform.runLater(() -> {
+            currentSeconds = 1; // 下一秒触发
+        });
     }
 }

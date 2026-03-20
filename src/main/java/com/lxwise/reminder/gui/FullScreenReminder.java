@@ -21,60 +21,90 @@ import javafx.stage.StageStyle;
 
 /**
  * 全屏提醒组件（番茄钟/休息提醒）
- *
+ * <p>
  * 设计目标：
  * 1. 覆盖所有屏幕（多显示器支持）
  * 2. 强提醒（阻止用户操作）
  * 3. 提供沉浸式休息体验（动画 + 深色主题）
  */
-public class FullScreenReminder {
+public class FullScreenReminder extends BaseFullScreenOverlay {
 
-    /** 主色（倒计时、主按钮） */
+    /**
+     * 主色（倒计时、主按钮）
+     */
     private static final String COLOR_ACCENT = "#4FC3F7";
 
-    /** 推迟按钮颜色（橙色） */
+    /**
+     * 推迟按钮颜色（橙色）
+     */
     private static final String COLOR_POSTPONE = "#FFB74D";
 
-    /** 忽略按钮颜色（灰色） */
+    /**
+     * 忽略按钮颜色（灰色）
+     */
     private static final String COLOR_DISMISS = "#90A4AE";
 
-    /** 卡片背景色（深色玻璃风） */
+    /**
+     * 卡片背景色（深色玻璃风）
+     */
     private static final String COLOR_BG = "rgba(30,30,40,0.75)";
 
-    /** 主文案颜色 */
+    /**
+     * 主文案颜色
+     */
     private static final String COLOR_TEXT = "#E3F2FD";
 
-    /** 提示文案（如：该休息了） */
+    /**
+     * 提示文案（如：该休息了）
+     */
     private final String message;
 
-    /** 核心业务服务（计时/暂停/恢复等） */
+    /**
+     * 核心业务服务（计时/暂停/恢复等）
+     */
     private final ReminderService reminderService;
 
-    /** 窗口对象 */
-    private Stage stage;
+//    /** 窗口对象 */
+//    private Stage stage;
 
-    /** 倒计时文本 */
+    /**
+     * 倒计时文本
+     */
     private Label countdownLabel;
 
-    /** 进度条 */
+    /**
+     * 进度条
+     */
     private ProgressBar progressBar;
 
-    /** 暂停/继续按钮 */
+    /**
+     * 暂停/继续按钮
+     */
     private Button pauseResumeBtn;
 
-    /** 窗口关闭回调 */
+    /**
+     * 窗口关闭回调
+     */
     private Runnable onHiddenCallback;
 
-    /** UI刷新定时器（每秒刷新） */
+    /**
+     * UI刷新定时器（每秒刷新）
+     */
     private Timeline uiTimeline;
 
-    /** 倒计时呼吸动画 */
+    /**
+     * 倒计时呼吸动画
+     */
     private Timeline breathing;
 
-    /** 卡片浮动动画 */
+    /**
+     * 卡片浮动动画
+     */
     private Timeline floatAnim;
 
-    /** 背景呼吸动画 */
+    /**
+     * 背景呼吸动画
+     */
     private Timeline bgTimeline;
 
 
@@ -86,8 +116,33 @@ public class FullScreenReminder {
     /**
      * 设置窗口关闭后的回调
      */
+    @Override
     public void setOnHidden(Runnable callback) {
         this.onHiddenCallback = callback;
+    }
+
+    @Override
+    protected void onBeforeClose() {
+
+        if (uiTimeline != null) {
+            uiTimeline.stop();
+            uiTimeline = null;
+        }
+
+        if (breathing != null) {
+            breathing.stop();
+            breathing = null;
+        }
+
+        if (floatAnim != null) {
+            floatAnim.stop();
+            floatAnim = null;
+        }
+
+        if (bgTimeline != null) {
+            bgTimeline.stop();
+            bgTimeline = null;
+        }
     }
 
     /**
@@ -361,11 +416,12 @@ public class FullScreenReminder {
 
     /**
      * 倒计时呼吸动画
+     *
      * @param label
      */
     private void startBreathingAnimation(Label label) {
 
-         breathing = new Timeline(
+        breathing = new Timeline(
                 new KeyFrame(javafx.util.Duration.seconds(0),
                         new javafx.animation.KeyValue(label.scaleXProperty(), 1),
                         new javafx.animation.KeyValue(label.scaleYProperty(), 1)
@@ -383,12 +439,13 @@ public class FullScreenReminder {
 
     /**
      * 卡片浮动动画
+     *
      * @param card
      */
 
     private void startCardFloatAnimation(VBox card) {
 
-         floatAnim = new Timeline(
+        floatAnim = new Timeline(
                 new KeyFrame(javafx.util.Duration.seconds(0),
                         new javafx.animation.KeyValue(card.translateYProperty(), 0)),
                 new KeyFrame(javafx.util.Duration.seconds(3),
@@ -402,11 +459,12 @@ public class FullScreenReminder {
 
     /**
      * 背景呼吸动画
+     *
      * @param root
      */
     private void startBackgroundAnimation(StackPane root) {
 
-         bgTimeline = new Timeline(
+        bgTimeline = new Timeline(
                 new KeyFrame(javafx.util.Duration.seconds(0), e ->
                         root.setStyle("-fx-background-color: linear-gradient(to bottom, #0f2027, #203a43, #2c5364);")
                 ),
@@ -447,6 +505,7 @@ public class FullScreenReminder {
 
     /**
      * 创建按钮
+     *
      * @param text
      * @param color
      * @param baseStyle

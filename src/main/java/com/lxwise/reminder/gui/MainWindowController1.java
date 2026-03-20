@@ -44,12 +44,6 @@ public class MainWindowController1 implements Initializable {
 
     // 配置相关
     private final SettingProperty config = SettingClient.get();
-    private boolean isReminderRunning = false;
-    private Timer timer; // 用于倒计时
-    private LocalDateTime startTime; // 提醒开始时间
-    private LocalDateTime nextReminderTime; // 下次提醒时间
-    private LocalDateTime currentReminderStartTime; // 当前提醒的开始时间
-
     private ReminderService reminderService;
     private TrayManager trayManager;
 
