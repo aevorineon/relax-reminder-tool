@@ -57,4 +57,12 @@ public abstract class BaseFullScreenOverlay {
     public boolean isShowing() {
         return stage != null && stage.isShowing();
     }
+
+    /**
+     * 播放总时长
+     * @return
+     */
+    public int getDurationSeconds() {
+        return 0; // 默认没有
+    }
 }

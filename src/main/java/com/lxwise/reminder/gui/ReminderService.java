@@ -236,7 +236,7 @@ public class ReminderService {
                 currentReminder = stretch;
 
                 // 使用动画总时长
-                currentSeconds = stretch.getTotalDuration();
+                currentSeconds = stretch.getDurationSeconds();
             }
             notifyTick();
             currentReminder.show();
@@ -393,8 +393,17 @@ public class ReminderService {
             mediaPlayer.play();
 
             // 3 控制播放时长 = 休息时间
-            int relaxSeconds = config.getRelaxInterval() * 60;
+            int relaxSeconds;
 
+            if (currentReminder != null && currentReminder.getDurationSeconds() > 0) {
+                relaxSeconds = currentReminder.getDurationSeconds();
+            } else {
+                relaxSeconds = config.getRelaxInterval() * 60;
+            }
+
+            /**
+             * 停止控制
+             */
             if (audioStopTimeline != null) {
                 audioStopTimeline.stop();
             }
