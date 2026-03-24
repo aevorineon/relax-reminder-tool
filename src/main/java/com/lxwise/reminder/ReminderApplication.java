@@ -74,6 +74,16 @@ public class ReminderApplication extends Application {
             stage.hide();
         });
 
+        stage.setOnShown(e -> {
+            stage.toFront();
+            stage.requestFocus();
+        });
+        //防止窗口被最小化卡住
+        stage.iconifiedProperty().addListener((obs, oldVal, iconified) -> {
+            if (!iconified) {
+                stage.toFront();
+            }
+        });
         stage.show();
         stage.requestFocus();
     }

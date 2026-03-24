@@ -117,7 +117,7 @@ public class FullScreenReminder extends BaseFullScreenOverlay {
      * 设置窗口关闭后的回调
      */
     @Override
-    public void setOnHidden(Runnable callback) {
+    public void setOnFinished(Runnable callback) {
         this.onHiddenCallback = callback;
     }
 

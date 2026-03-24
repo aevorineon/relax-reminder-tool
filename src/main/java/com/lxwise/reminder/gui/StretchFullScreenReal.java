@@ -47,6 +47,7 @@ public class StretchFullScreenReal extends BaseFullScreenOverlay {
     private AtomicBoolean videoReady = new AtomicBoolean(false);
     private AtomicBoolean countdownStarted = new AtomicBoolean(false);
 
+    @Override
     public void setOnFinished(Runnable onFinished) {
         this.onFinished = onFinished;
     }
@@ -61,19 +62,6 @@ public class StretchFullScreenReal extends BaseFullScreenOverlay {
         stopMediaAndTimer();
     }
 
-    private void stopMediaAndTimer() {
-        if (timeline != null) {
-            timeline.stop();
-            timeline = null;
-        }
-        if (mediaPlayer != null) {
-            mediaPlayer.stop();
-            mediaPlayer.dispose();
-            mediaPlayer = null;
-        }
-        videoReady.set(false);
-        countdownStarted.set(false);
-    }
 
     @Override
     public int getDurationSeconds() {
@@ -291,6 +279,20 @@ public class StretchFullScreenReal extends BaseFullScreenOverlay {
             stage.close();
             stage = null;
         }
+    }
+
+    private void stopMediaAndTimer() {
+        if (timeline != null) {
+            timeline.stop();
+            timeline = null;
+        }
+        if (mediaPlayer != null) {
+            mediaPlayer.stop();
+            mediaPlayer.dispose();
+            mediaPlayer = null;
+        }
+        videoReady.set(false);
+        countdownStarted.set(false);
     }
 
     static class ActionStep {

@@ -3,6 +3,7 @@ package com.lxwise.reminder.gui;
 import com.lxwise.reminder.client.SettingClient;
 import com.lxwise.reminder.model.*;
 import com.lxwise.reminder.utils.MessageUtils;
+import com.lxwise.reminder.utils.StateStore;
 import javafx.animation.Animation;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
@@ -189,10 +190,26 @@ public class MainWindowController1 implements Initializable {
 
     private void showMainStage() {
 
-        Stage stage = (Stage) tabPane.getScene().getWindow();
+        Platform.runLater(() -> {
 
-        stage.show();
-        stage.toFront();
+            Stage stage = StateStore.stage();
+
+            if (stage == null) {
+                return;
+            }
+
+            if (!stage.isShowing()) {
+                stage.show();
+            }
+
+            if (stage.isIconified()) {
+                stage.setIconified(false);
+            }
+
+            stage.toFront();
+            stage.requestFocus();
+
+        });
 
     }
 

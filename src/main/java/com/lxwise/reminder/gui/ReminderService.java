@@ -225,18 +225,16 @@ public class ReminderService {
                 currentSeconds = config.getRelaxInterval() * 60;
             } else {
             // 肩颈操模式
-                StretchFullScreenReal stretch =
+                currentReminder =
                         new StretchFullScreenReal(StretchFullScreenReal.Mode.FAST);
 
                 // 动画结束后进入工作阶段
-                stretch.setOnFinished(() -> Platform.runLater(() -> {
+                currentReminder.setOnFinished(() -> Platform.runLater(() -> {
                     finishRelaxPhase();
                 }));
 
-                currentReminder = stretch;
-
                 // 使用动画总时长
-                currentSeconds = stretch.getDurationSeconds();
+                currentSeconds = currentReminder.getDurationSeconds();
             }
             notifyTick();
             currentReminder.show();

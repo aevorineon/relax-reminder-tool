@@ -53,7 +53,13 @@ public class TrayManager {
         trayIcon.setToolTip("🍅 久坐提醒\n未开始");
         trayIcon.setImageAutoSize(true);
 
-        trayIcon.addActionListener(e -> Platform.runLater(openSettingAction));
+        trayIcon.addActionListener(e ->
+                Platform.runLater(() -> {
+                    if (openSettingAction != null) {
+                        openSettingAction.run();
+                    }
+                })
+        );
 
         trayIcon.addMouseListener(new MouseAdapter() {
 
@@ -94,9 +100,9 @@ public class TrayManager {
 
                 VBox root = new VBox(1);
 
-                root.setPrefWidth(140);
-                root.setMinWidth(140);
-                root.setMaxWidth(140);
+                root.setPrefWidth(120);
+                root.setMinWidth(120);
+                root.setMaxWidth(120);
 
                 root.setStyle("""
                             -fx-background-color: rgba(255,255,255,0.96);
@@ -116,8 +122,14 @@ public class TrayManager {
 
                 Button settingBtn = createItem("设置", e -> {
                     customMenuStage.hide();
-                    openSettingAction.run();
-                },Material2OutlinedMZ.SETTINGS);
+
+                    Platform.runLater(() -> {
+                        if (openSettingAction != null) {
+                            openSettingAction.run();
+                        }
+                    });
+
+                }, Material2OutlinedMZ.SETTINGS);
 
                 Button exitBtn = createItem("退出", e -> {
                     customMenuStage.hide();
@@ -181,7 +193,9 @@ public class TrayManager {
 
     }
 
-    private Button createItem(String text, javafx.event.EventHandler<javafx.event.ActionEvent> action, Ikon iconCode){
+    private Button createItem(String text,
+                              javafx.event.EventHandler<javafx.event.ActionEvent> action,
+                              Ikon iconCode){
 
         Button btn = new Button(text);
         btn.setGraphic(new FontIcon(iconCode));
@@ -190,43 +204,72 @@ public class TrayManager {
         btn.setMaxWidth(Double.MAX_VALUE);
 
         String normalStyle = """
-        -fx-background-color: transparent;
-        -fx-font-size:13px;
-        -fx-text-fill:#202020;
-        -fx-alignment:CENTER_LEFT;
-        -fx-padding:0 10 0 10;
-        -fx-background-radius:6;
-        """;
+    -fx-background-color: transparent;
+    -fx-font-size:13px;
+    -fx-text-fill:#202020;
+    -fx-alignment:CENTER_LEFT;
+    -fx-padding:0 10 0 10;
+    -fx-background-radius:6;
+    """;
 
         String hoverStyle = """
-        -fx-background-color: rgba(0,120,215,0.15);
-        -fx-font-size:13px;
-        -fx-text-fill:#202020;
-        -fx-alignment:CENTER_LEFT;
-        -fx-padding:0 10 0 10;
-        -fx-background-radius:6;
-        """;
+    -fx-background-color: rgba(0,120,215,0.15);
+    -fx-font-size:13px;
+    -fx-text-fill:#202020;
+    -fx-alignment:CENTER_LEFT;
+    -fx-padding:0 10 0 10;
+    -fx-background-radius:6;
+    """;
 
         String pressStyle = """
-        -fx-background-color: rgba(0,120,215,0.30);
-        -fx-font-size:13px;
-        -fx-text-fill:#202020;
-        -fx-alignment:CENTER_LEFT;
-        -fx-padding:0 10 0 10;
-        -fx-background-radius:6;
-        """;
+    -fx-background-color: rgba(0,120,215,0.30);
+    -fx-font-size:13px;
+    -fx-text-fill:#202020;
+    -fx-alignment:CENTER_LEFT;
+    -fx-padding:0 10 0 10;
+    -fx-background-radius:6;
+    """;
 
+        // 初始样式
         btn.setStyle(normalStyle);
 
-        btn.setOnMouseEntered(e -> btn.setStyle(hoverStyle));
+        // 👇 标记当前是否按下
+        final boolean[] pressed = {false};
 
-        btn.setOnMouseExited(e -> btn.setStyle(normalStyle));
+        btn.setOnMouseEntered(e -> {
+            if (!pressed[0]) {
+                btn.setStyle(hoverStyle);
+            }
+        });
 
-        btn.setOnMousePressed(e -> btn.setStyle(pressStyle));
+        btn.setOnMouseExited(e -> {
+            pressed[0] = false;
+            btn.setStyle(normalStyle);
+        });
 
-        btn.setOnMouseReleased(e -> btn.setStyle(hoverStyle));
+        btn.setOnMousePressed(e -> {
+            pressed[0] = true;
+            btn.setStyle(pressStyle);
+        });
 
-        btn.setOnAction(action);
+        btn.setOnMouseReleased(e -> {
+            pressed[0] = false;
+
+            // 👇 如果鼠标还在按钮上 → hover，否则 normal
+            if (btn.isHover()) {
+                btn.setStyle(hoverStyle);
+            } else {
+                btn.setStyle(normalStyle);
+            }
+        });
+
+        btn.setOnAction(e -> {
+            // 👇 点击后强制恢复（关键修复）
+            btn.setStyle(normalStyle);
+            pressed[0] = false;
+
+            action.handle(e);
+        });
 
         return btn;
     }

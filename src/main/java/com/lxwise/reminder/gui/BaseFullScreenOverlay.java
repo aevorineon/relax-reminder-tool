@@ -47,7 +47,7 @@ public abstract class BaseFullScreenOverlay {
     /**
      * 设置关闭回调
      */
-    public void setOnHidden(Runnable callback) {
+    public void setOnFinished(Runnable callback) {
         this.onHiddenCallback = callback;
     }
 
