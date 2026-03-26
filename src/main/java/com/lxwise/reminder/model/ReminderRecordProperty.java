@@ -13,7 +13,7 @@ import java.time.format.DateTimeFormatter;
 public class ReminderRecordProperty {
     private String id;
     /**
-     * 类型：提醒/推迟：REMINDER/POSTPONE
+     * 类型：提醒/休息/推迟/忽略/停止：WORK / RELAX / POSTPONE / DISMISS / STOP
      */
     private final SimpleStringProperty method = new SimpleStringProperty("");
     /**

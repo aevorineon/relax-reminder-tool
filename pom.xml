@@ -103,25 +103,25 @@
                 <artifactId>jfx-maven-plugin</artifactId>
                 <version>1.0.0</version>
                 <configuration>
-                    <type>rpm</type>
+                    <type>app-image</type>
                     <name>relax-reminder-tool</name>
                     <mainClass>com.lxwise.reminder.AppLauncher</mainClass>
                     <macPackageIdentifier>relax-reminder-tool</macPackageIdentifier>
                     <linuxMenuGroup>System</linuxMenuGroup>
                     <linuxPackageName>relax-reminder-tool</linuxPackageName>
                     <linuxShortcut>true</linuxShortcut>
-                    <vendor>lxwise</vendor>
+<!--                    <vendor>lxwise</vendor>-->
                     <version>${version}</version>
-                    <aboutUrl>https://github.com/lxwise/relax-reminder-tool</aboutUrl>
+<!--                    <aboutUrl>https://github.com/lxwise/relax-reminder-tool</aboutUrl>-->
                     <copyright>版权@lxwise</copyright>
                     <description>
                         relax-reminder-tool是一款使用javafx开发的一款久坐提醒保命神器。
                     </description>
-                    <winDirChooser>true</winDirChooser>
-                    <winMenu>true</winMenu>
-                    <winShortcut>true</winShortcut>
-                    <winPerUserInstall>true</winPerUserInstall>
-                    <winShortcutPrompt>true</winShortcutPrompt>
+<!--                    <winDirChooser>true</winDirChooser>-->
+<!--                    <winMenu>true</winMenu>-->
+<!--                    <winShortcut>true</winShortcut>-->
+<!--                    <winPerUserInstall>true</winPerUserInstall>-->
+<!--                    <winShortcutPrompt>true</winShortcutPrompt>-->
                 </configuration>
             </plugin>
         </plugins>

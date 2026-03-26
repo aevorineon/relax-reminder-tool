@@ -1,10 +1,9 @@
 package com.lxwise.reminder.gui;
 
 import com.lxwise.reminder.client.SettingClient;
+import com.lxwise.reminder.core.ReminderService;
 import com.lxwise.reminder.model.*;
-import com.lxwise.reminder.utils.MessageUtils;
 import com.lxwise.reminder.utils.StateStore;
-import javafx.animation.Animation;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
@@ -13,8 +12,6 @@ import javafx.stage.Stage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.net.URL;
-import java.time.Duration;
-import java.time.LocalDateTime;
 import java.util.*;
 
 public class MainWindowController1 implements Initializable {

@@ -2,13 +2,11 @@ package com.lxwise.reminder;
 
 import com.lxwise.reminder.client.SettingClient;
 import com.lxwise.reminder.exception.DefaultExceptionHandler;
-import com.lxwise.reminder.gui.ReminderService;
 import com.lxwise.reminder.utils.DatasourceUtils;
 import com.lxwise.reminder.utils.Resources;
 import com.lxwise.reminder.utils.StateStore;
 import com.zaxxer.hikari.HikariDataSource;
 import javafx.application.Application;
-import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
@@ -90,13 +88,13 @@ public class ReminderApplication extends Application {
 
 
 
-    @Override
-    public void stop() throws Exception {
-        logger.info("退出程序,释放资源");
-        SettingClient.debounce().cancel();
-        Platform.exit();
-        System.exit(0);
-    }
+//    @Override
+//    public void stop() throws Exception {
+//        logger.info("退出程序,释放资源");
+//        SettingClient.debounce().cancel();
+//        Platform.exit();
+//        System.exit(0);
+//    }
 
     public static void main(String[] args) {
         launch(args);

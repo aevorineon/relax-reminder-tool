@@ -1,8 +1,8 @@
 package com.lxwise.reminder.gui;
 
+import com.lxwise.reminder.core.ReminderService;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
-import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;

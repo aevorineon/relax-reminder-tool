@@ -6,9 +6,11 @@ import cn.hutool.core.util.StrUtil;
 import com.lxwise.reminder.Configuration;
 import com.lxwise.reminder.client.ReminderRecordClient;
 import com.lxwise.reminder.client.SettingClient;
+import com.lxwise.reminder.core.ReminderService;
 import com.lxwise.reminder.model.*;
 import com.lxwise.reminder.utils.*;
 import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
@@ -31,12 +33,12 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.net.URL;
-import java.time.Duration;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+
+import static com.lxwise.reminder.utils.TimeUtils.*;
 
 public class MainWindowController implements Initializable {
 
@@ -165,20 +167,40 @@ public class MainWindowController implements Initializable {
 
         trayManager.initTray();
 
-        // 初始化提醒记录表
-        initializeReminderRecordsTable();
 
         // 初始化时间段选择按钮组（仅当 tab 已加载时才响应）
         initTimeRangeSelector();
 
         // 监听 Tab 切换，实现懒加载
         tabPane.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
-            if (newTab != null && "一周统计".equals(newTab.getText())) {
-                if (!statsTabLoaded) {
-                    loadStatisticsForSelectedRange();
-                    statsTabLoaded = true;
+
+            if (newTab == null) return;
+
+            String tabName = newTab.getText();
+
+            Platform.runLater(() -> {
+
+                switch (tabName) {
+
+                    case "提醒记录" -> {
+
+                        // 第一次初始化表结构
+                        if (reminderRecordsTable.getColumns().isEmpty()) {
+                            initializeReminderRecordsTable();
+                        }
+
+                        // 每次切换都刷新数据
+                        refreshReminderRecordsTable();
+                    }
+
+                    case "数据统计" -> {
+
+                        // 每次都重新加载统计（你现在是懒加载一次，这里改成每次）
+                        loadStatisticsForSelectedRange();
+                    }
                 }
-            }
+
+            });
         });
     }
 
@@ -738,32 +760,128 @@ public class MainWindowController implements Initializable {
      * 初始化提醒记录表
      */
     private void initializeReminderRecordsTable() {
-        if (reminderRecordsTable == null) {
-            return;
-        }
+        if (reminderRecordsTable == null) return;
+
+        if (!reminderRecordsTable.getColumns().isEmpty()) return;
         pagingControl = new PagingControl();
         tablePane.setBottom(pagingControl);
 
         // 序号列
-        TableColumn<ReminderRecordProperty, String> indexCol = new TableColumn<>("ID");
-        indexCol.setPrefWidth(10);
-        indexCol.setCellFactory(col -> new TableCell<>() {
-            @Override
-            protected void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                setText(empty ? null : String.valueOf(getIndex() + 1));
-            }
-        });
-        reminderRecordsTable.getColumns().add(indexCol);
+//        TableColumn<ReminderRecordProperty, String> indexCol = new TableColumn<>("ID");
+//        indexCol.setPrefWidth(10);
+//        indexCol.setCellFactory(col -> new TableCell<>() {
+//            @Override
+//            protected void updateItem(String item, boolean empty) {
+//                super.updateItem(item, empty);
+//                setText(empty ? null : String.valueOf(getIndex() + 1));
+//            }
+//        });
+//        reminderRecordsTable.getColumns().add(indexCol);
         List<TableColumn<ReminderRecordProperty, String>> columns =
                 TableColumnUtils.<ReminderRecordProperty>builder(ReminderRecordProperty.class)
+
                         .columnNames(Map.of(
-                                "reminderStartTime", "提醒开始时间",
-                                "relaxStartTime", "休息开始时间",
-                                "createTime", "创建时间"
+                                "method", "类型",
+                                "reminderStartTime", "工作开始",
+                                "workTime", "工作时长",
+                                "relaxStartTime", "休息开始",
+                                "relaxTime", "休息时长",
+                                "createTime", "记录时间"
                         ))
-                        .exclude("id", "method", "reminderEndTime", "relaxEndTime", "workTime", "relaxTime")
+
+                        .exclude(
+                                "id",
+                                "reminderEndTime",
+                                "relaxEndTime"
+                        )
+
+                        // 核心格式化
+                        .cellFactories(Map.of(
+
+                                // 类型美化
+                                "method", param -> {
+                                    String method = param.getValue().getMethod();
+
+                                    String text = switch (method) {
+                                        case "WORK" -> "💻 工作";
+                                        case "RELAX" -> "🧘 休息";
+                                        case "STOP" -> "💻 工作";
+                                        default -> method;
+                                    };
+
+                                    return new ReadOnlyStringWrapper(text);
+                                },
+
+                                // ✅ 时间格式化（核心改动）
+                                "reminderStartTime", param ->
+                                        new ReadOnlyStringWrapper(formatTimeSmart(param.getValue().getReminderStartTime())),
+
+                                "relaxStartTime", param ->
+                                        new ReadOnlyStringWrapper(formatTimeSmart(param.getValue().getRelaxStartTime())),
+
+                                "createTime", param ->
+                                        new ReadOnlyStringWrapper(formatTime(param.getValue().getCreateTime())),
+
+                                // 工作时长
+                                "workTime", param -> formatDuration(param.getValue().getWorkTime()),
+
+                                // 休息时长
+                                "relaxTime", param -> formatDuration(param.getValue().getRelaxTime())
+
+                        ))
+
+                        // ⭐ 顺序（非常关键）
+                        .order(
+                                "method",
+                                "reminderStartTime",
+                                "workTime",
+                                "relaxStartTime",
+                                "relaxTime",
+                                "createTime"
+                        )
+
+                        // UI压缩优化（适配900宽度）
+                        .customize(col -> {
+
+                            switch (col.getText()) {
+
+                                case "类型" -> {
+                                    col.setPrefWidth(70);
+                                    col.setStyle("-fx-alignment: CENTER;");
+                                }
+
+                                case "工作开始", "休息开始", "记录时间" -> {
+                                    col.setPrefWidth(120);
+                                }
+
+                                case "工作时长", "休息时长" -> {
+                                    col.setPrefWidth(90);
+                                    col.setStyle("-fx-alignment: CENTER; -fx-font-weight: bold;");
+                                }
+                            }
+
+                            col.setSortable(false);
+                        })
+
                         .build();
+
+//        reminderRecordsTable.setRowFactory(tv -> new TableRow<>() {
+//            @Override
+//            protected void updateItem(ReminderRecordProperty item, boolean empty) {
+//                super.updateItem(item, empty);
+//
+//                if (empty || item == null) {
+//                    setStyle("");
+//                    return;
+//                }
+//
+//                if ("RELAX".equals(item.getMethod())) {
+//                    setStyle("-fx-background-color: rgba(76,175,80,0.08);"); // 绿色
+//                } else if ("WORK".equals(item.getMethod())) {
+//                    setStyle("-fx-background-color: rgba(33,150,243,0.08);"); // 蓝色
+//                }
+//            }
+//        });
 
         reminderRecordsTable.getColumns().addAll(columns);
 
@@ -789,8 +907,7 @@ public class MainWindowController implements Initializable {
         reminderRecordsTable.setEditable(false);
         reminderRecordsTable.getStyleClass().addAll(Styles.BORDER_SUBTLE, Styles.STRIPED, Tweaks.EDGE_TO_EDGE);
 
-        // 初始加载数据
-        refreshReminderRecordsTable();
+
     }
 
     /**

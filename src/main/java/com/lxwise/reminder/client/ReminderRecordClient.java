@@ -1,5 +1,6 @@
 package com.lxwise.reminder.client;
 
+import cn.hutool.core.util.StrUtil;
 import com.lxwise.reminder.model.ReminderRecordProperty;
 import com.lxwise.reminder.utils.DatasourceUtils;
 import org.slf4j.Logger;
@@ -23,78 +24,72 @@ public class ReminderRecordClient {
     private static final DateTimeFormatter FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     // 插入记录
-    private static final String INSERT = "INSERT INTO reminder_record (id, method, reminderStartTime, reminderEndTime, relaxStartTime, relaxEndTime, workTime, relaxTime, createTime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
+    private static final String INSERT =
+            "INSERT INTO reminder_record (id, method, reminderStartTime, reminderEndTime, relaxStartTime, relaxEndTime, workTime, relaxTime, createTime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
     // 查询所有记录，按创建时间倒序
     private static final String SELECT_ALL = "SELECT * FROM reminder_record ORDER BY createTime DESC";
 
-    /**
-     * 保存提醒记录（自动计算 workTime 和 relaxTime）
-     * @param record 提醒记录对象
-     */
-    public static void save(ReminderRecordProperty record) {
-        // 如果 ID 为空，生成新的 UUID
-        if (record.getId() == null || record.getId().isEmpty()) {
-            record.setId(UUID.randomUUID().toString());
+    public static void insert(ReminderRecordProperty record) {
+
+        try {
+
+            DatasourceUtils.execute(INSERT,
+                    record.getId(),
+                    record.getMethod(),
+                    record.getReminderStartTime(),
+                    record.getReminderEndTime(),
+                    record.getRelaxStartTime(),
+                    record.getRelaxEndTime(),
+                    record.getWorkTime(),
+                    record.getRelaxTime(),
+                    record.getCreateTime()
+            );
+
+        } catch (Exception e) {
+            logger.error("插入提醒记录失败", e);
         }
+    }
 
-        // 计算 workTime（秒）
-        if (isValidDateTime(record.getReminderStartTime()) && isValidDateTime(record.getReminderEndTime())) {
-            LocalDateTime start = LocalDateTime.parse(record.getReminderStartTime(), FORMATTER);
-            LocalDateTime end = LocalDateTime.parse(record.getReminderEndTime(), FORMATTER);
-            long seconds = ChronoUnit.SECONDS.between(start, end);
-            record.setWorkTime(seconds > 0 ? seconds : 0);
-        } else {
-            record.setWorkTime(0);
-        }
+    public static String now() {
+        return LocalDateTime.now().format(FORMATTER);
+    }
 
-        // 计算 relaxTime（秒）
-        if (isValidDateTime(record.getRelaxStartTime()) && isValidDateTime(record.getRelaxEndTime())) {
-            LocalDateTime start = LocalDateTime.parse(record.getRelaxStartTime(), FORMATTER);
-            LocalDateTime end = LocalDateTime.parse(record.getRelaxEndTime(), FORMATTER);
-            long seconds = ChronoUnit.SECONDS.between(start, end);
-            record.setRelaxTime(seconds > 0 ? seconds : 0);
-        } else {
-            record.setRelaxTime(0);
-        }
+    public static long secondsBetween(String start, String end) {
 
-        // 如果 createTime 为空，设置为当前时间
-        if (!isValidDateTime(record.getCreateTime())) {
-            record.setCreateTime(LocalDateTime.now().format(FORMATTER));
-        }
+        if (StrUtil.isBlank(start) || StrUtil.isBlank(end)) return 0;
 
-        // 执行插入
-        DatasourceUtils.execute(INSERT,
-                record.getId(),
-                record.getMethod(),
-                record.getReminderStartTime(),
-                record.getReminderEndTime(),
-                record.getRelaxStartTime(),
-                record.getRelaxEndTime(),
-                record.getWorkTime(),
-                record.getRelaxTime(),
-                record.getCreateTime()
-        );
+        LocalDateTime s = LocalDateTime.parse(start, FORMATTER);
+        LocalDateTime e = LocalDateTime.parse(end, FORMATTER);
 
-        logger.info("提醒记录已保存: ID={}, method={}, workTime={}s, relaxTime={}s",
-                record.getId(), record.getMethod(), record.getWorkTime(), record.getRelaxTime());
+        return ChronoUnit.SECONDS.between(s, e);
     }
 
     /**
      * 获取所有提醒记录
      * @return 提醒记录列表
      */
-    public static List<ReminderRecordProperty> list(int pageNum, int pageSize) {
-        List<ReminderRecordProperty> records = DatasourceUtils.query4Page(SELECT_ALL, ReminderRecordProperty.class, pageNum, pageSize);
-        logger.info("查询到 {} 条提醒记录", records.size());
-        return records;
+    public static List<ReminderRecordProperty> listRelax(int pageNum, int pageSize) {
+
+        String sql = """
+            SELECT * FROM reminder_record
+            WHERE method IN ('WORK','RELAX','STOP')
+            ORDER BY createTime DESC
+    """;
+
+        return DatasourceUtils.query4Page(sql, ReminderRecordProperty.class, pageNum, pageSize);
     }
 
     /**
      * 获取提醒记录总条数
      */
-    public static int count() {
-        String sql = "SELECT COUNT(*) FROM reminder_record where method='REMINDER'";
+    public static int countRelax() {
+
+        String sql = """
+            SELECT COUNT(*) FROM reminder_record
+            WHERE method IN ('WORK','RELAX','STOP')
+    """;
+
         return DatasourceUtils.queryTotalCount(sql);
     }
 

@@ -64,9 +64,13 @@ public class ReminderRecordModel {
      * 从数据库加载分页数据，并更新 items 和 total
      */
     public void loadData(int pageNum, int pageSize) {
-        List<ReminderRecordProperty> data = ReminderRecordClient.list(pageNum, pageSize);
-        items.setAll(data);
-        int totalCount = ReminderRecordClient.count();
-        setTotal(totalCount);
+
+        List<ReminderRecordProperty> list =
+                ReminderRecordClient.listRelax(pageNum, pageSize);
+
+        int total = ReminderRecordClient.countRelax();
+
+        items.setAll(list);
+        setTotal(total);
     }
 }

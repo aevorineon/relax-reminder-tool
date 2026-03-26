@@ -1,9 +1,13 @@
-package com.lxwise.reminder.gui;
+package com.lxwise.reminder.core;
 
 import cn.hutool.core.util.StrUtil;
+import com.lxwise.reminder.gui.BaseFullScreenOverlay;
+import com.lxwise.reminder.gui.FullScreenReminder;
+import com.lxwise.reminder.gui.StretchFullScreenReal;
 import com.lxwise.reminder.model.SettingProperty;
 import com.lxwise.reminder.utils.MessageUtils;
 import com.lxwise.reminder.utils.Resources;
+import com.lxwise.reminder.utils.TimeUtils;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -46,6 +50,12 @@ public class ReminderService {
     private MediaPlayer mediaPlayer;
     // 控制播放时长（和休息时间一致）
     private Timeline audioStopTimeline;
+
+    // 工作开始时间
+    private String workStartTime;
+
+    // 休息开始时间
+    private String relaxStartTime;
 
     public ReminderService(SettingProperty config) {
         this.config = config;
@@ -111,6 +121,12 @@ public class ReminderService {
         }
 
         if (timeline.getStatus() != Animation.Status.RUNNING) {
+
+            // ✅ 只有“首次启动 or 停止后再启动”才记录
+            if (workStartTime == null) {
+                workStartTime = TimeUtils.now();
+            }
+
             timeline.play();
         }
     }
@@ -121,7 +137,26 @@ public class ReminderService {
             timeline.stop();
         }
 
+        String now = TimeUtils.now();
+
+        if (isWorkPhase) {
+
+            if (workStartTime != null) {
+                ReminderRecordFacade.onStopWork(workStartTime, now);
+            }
+
+        } else {
+
+            if (relaxStartTime != null) {
+                ReminderRecordFacade.onStopRelax(relaxStartTime, now);
+            }
+        }
+
         closeReminder();
+
+        // ✅ 清理状态（比 reset 更安全）
+        workStartTime = null;
+        relaxStartTime = null;
 
         resetWorkPhase();
 
@@ -132,6 +167,9 @@ public class ReminderService {
     public void pause() {
         if (timeline != null && timeline.getStatus() == Animation.Status.RUNNING) {
             timeline.pause();
+        }
+
+        if (mediaPlayer != null) {
             mediaPlayer.pause();
         }
     }
@@ -139,6 +177,9 @@ public class ReminderService {
     public void resume() {
         if (timeline != null && timeline.getStatus() != Animation.Status.RUNNING) {
             timeline.play();
+        }
+
+        if (mediaPlayer != null) {
             mediaPlayer.play();
         }
     }
@@ -173,7 +214,15 @@ public class ReminderService {
 
         try {
 
+            String now = TimeUtils.now();
+
             if (isWorkPhase) {
+
+                // ✅ 写：工作结束
+                ReminderRecordFacade.onWorkEnd(workStartTime, now);
+
+                // ✅ 进入休息
+                relaxStartTime = now;
 
                 showBreakReminder();
                 isWorkPhase = false;
@@ -184,8 +233,13 @@ public class ReminderService {
             } else {
 
                 closeReminder();
-
             }
+
+            // ✅ 写：休息结束
+            ReminderRecordFacade.onRelaxEnd(relaxStartTime, now);
+
+            // ✅ 进入工作
+            workStartTime = now;
 
             isWorkPhase = true;
 
@@ -197,7 +251,6 @@ public class ReminderService {
         } finally {
 
             phaseSwitching = false;
-
         }
     }
 
@@ -206,6 +259,8 @@ public class ReminderService {
         isWorkPhase = true;
 
         currentSeconds = config.getReminderInterval() * 60;
+
+        workStartTime = TimeUtils.now(); // ✅ 关键
     }
 
     /* ---------------- Reminder Window ---------------- */
@@ -260,9 +315,17 @@ public class ReminderService {
      */
     private void finishRelaxPhase() {
 
+        String now = TimeUtils.now();
+
+        // ✅ 写：休息结束
+        ReminderRecordFacade.onRelaxEnd(relaxStartTime, now);
+
         stopRelaxSound();
 
         closeReminder();
+
+        // ✅ 进入工作
+        workStartTime = now;
 
         isWorkPhase = true;
 
@@ -277,28 +340,38 @@ public class ReminderService {
 
     public void postpone() {
 
-        stopRelaxSound(); // 推迟时停止提示音
+        String now = TimeUtils.now();
 
-        // 强制切换为“工作阶段”
+        // ✅ 记录当前休息被打断
+        ReminderRecordFacade.onStopRelax(relaxStartTime, now);
+
+        ReminderRecordFacade.onPostpone(now);
+
+        stopRelaxSound();
+
         isWorkPhase = true;
 
-        // 设置为10分钟倒计时
+        workStartTime = now; // ✅ 新一轮开始
+
         currentSeconds = 10 * 60;
 
-        // 通知阶段变化（UI会切换“工作中”状态）
         notifyPhase();
-
-        // 通知时间刷新
         notifyTick();
 
-        // 确保计时继续（防止用户之前点了暂停）
         resume();
     }
 
     public void dismiss() {
-        stopRelaxSound(); // 防止残留播放
-        isWorkPhase = true;
 
+        String now = TimeUtils.now();
+
+        // ✅ 只记录一种行为：DISMISS（带完整时间）
+        ReminderRecordFacade.onDismiss(relaxStartTime, now);
+
+        stopRelaxSound();
+
+        isWorkPhase = true;
+        workStartTime = now;
         currentSeconds = config.getReminderInterval() * 60;
 
         closeReminder();
