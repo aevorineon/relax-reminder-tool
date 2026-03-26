@@ -21,11 +21,8 @@ import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 import org.kordamp.ikonli.Ikon;
 import org.kordamp.ikonli.javafx.FontIcon;
-import org.kordamp.ikonli.material2.Material2MZ;
 import org.kordamp.ikonli.material2.Material2OutlinedMZ;
-
 import java.awt.*;
-import java.awt.MenuItem;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
@@ -121,56 +118,6 @@ public class TrayCountdownEnhancedUX extends Application {
      * 初始化系统托盘
      * 创建托盘图标、右键菜单和双击事件
      */
-//    private void initTray() {
-//        if (!SystemTray.isSupported()) {
-//            System.out.println("系统托盘不支持！");
-//            return;
-//        }
-//
-//        SystemTray tray = SystemTray.getSystemTray();
-//        // 创建 TrayIcon，初始倒计时为 0
-//        trayIcon = new TrayIcon(createTrayImage(0, 1.0), "倒计时: 0秒");
-//        trayIcon.setImageAutoSize(true);
-//
-//        // 双击托盘图标显示主窗口
-//        trayIcon.addActionListener(e -> Platform.runLater(this::showMainStage));
-//
-//        // 创建右键菜单
-//        PopupMenu popup = new PopupMenu();
-//
-//        // 开始/暂停菜单
-//        // 使用 Unicode 转义字符替代中文
-//        startPauseMenuItem = new MenuItem("\u5F00\u59CB");      // "开始"
-//        MenuItem setTimeItem = new MenuItem("\u8BBE\u7F6E\u65F6\u95F4"); // "设置时间"
-//        MenuItem exitItem = new MenuItem("\u9000\u51FA");       // "退出"
-//
-//        // 菜单事件：点击开始/暂停切换
-//        startPauseMenuItem.addActionListener(e -> Platform.runLater(() -> {
-//            if (running) stopCountdownUI();
-//            else startCountdownUI();
-//        }));
-//
-//        // 点击设置时间显示主窗口
-//        setTimeItem.addActionListener(e -> Platform.runLater(this::showMainStage));
-//
-//        // 点击退出应用
-//        exitItem.addActionListener(e -> Platform.runLater(this::exitApplication));
-//
-//        // 添加菜单项
-//        popup.add(startPauseMenuItem);
-//        popup.add(setTimeItem);
-//        popup.addSeparator();
-//        popup.add(exitItem);
-//
-//        trayIcon.setPopupMenu(popup);
-//
-//        try {
-//            tray.add(trayIcon); // 添加到系统托盘
-//        } catch (AWTException e) {
-//            e.printStackTrace();
-//        }
-//    }
-
     private void initTray() {
 
         if (!SystemTray.isSupported()) return;

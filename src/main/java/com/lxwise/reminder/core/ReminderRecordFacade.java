@@ -1,8 +1,12 @@
 package com.lxwise.reminder.core;
 
+import cn.hutool.core.util.IdUtil;
 import com.lxwise.reminder.client.ReminderRecordClient;
 import com.lxwise.reminder.model.ReminderRecordProperty;
 
+/**
+ * 提醒记录门面
+ */
 public class ReminderRecordFacade {
 
     /**
@@ -28,7 +32,7 @@ public class ReminderRecordFacade {
     }
 
     /**
-     * 停止（兜底）
+     * 停止工作
      */
     public static void onStopWork(String startTime, String now) {
 
@@ -38,6 +42,9 @@ public class ReminderRecordFacade {
         ReminderRecordService.asyncInsert(record);
     }
 
+    /**
+     * 停止休息
+     */
     public static void onStopRelax(String startTime, String now) {
 
         ReminderRecordProperty record =
@@ -46,6 +53,9 @@ public class ReminderRecordFacade {
         ReminderRecordService.asyncInsert(record);
     }
 
+    /**
+     * 停止 兜底
+     */
     public static void onStopFallback(String now) {
 
         ReminderRecordProperty record =
@@ -54,16 +64,23 @@ public class ReminderRecordFacade {
         ReminderRecordService.asyncInsert(record);
     }
 
+    /**
+     * 推迟
+     */
     public static void onPostpone(String now) {
         ReminderRecordService.asyncInsert(
                 ReminderRecordBuilder.buildSimple("POSTPONE", now)
         );
     }
 
+    /**
+     * 忽略
+     */
     public static void onDismiss(String start, String end) {
 
-        ReminderRecordProperty record = new ReminderRecordProperty();
 
+        ReminderRecordProperty record = new ReminderRecordProperty();
+        record.setId(IdUtil.simpleUUID());
         record.setMethod("DISMISS");
 
         record.setRelaxStartTime(start);

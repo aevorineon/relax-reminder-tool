@@ -24,7 +24,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 真人动作版肩颈操（视频版）
- * ✅ 修复视频卡顿、延迟播放问题，确保倒计时与视频同步
  */
 public class StretchFullScreenReal extends BaseFullScreenOverlay {
 
@@ -70,12 +69,12 @@ public class StretchFullScreenReal extends BaseFullScreenOverlay {
 
     private void initSteps() {
         steps.clear();
-        steps.add(new ActionStep("开合舒胸", "开合舒胸", 10, "/media/stretch/1.mp4"));
-        steps.add(new ActionStep("交臂撑肩", "交臂撑肩", 10, "/media/stretch/2.mp4"));
-        steps.add(new ActionStep("展背舒肩", "展背舒肩", 10, "/media/stretch/3.mp4"));
-        steps.add(new ActionStep("侧转舒展", "侧转舒展", 10, "/media/stretch/4.mp4"));
-        steps.add(new ActionStep("踮脚甩臂", "踮脚甩臂", 10, "/media/stretch/5.mp4"));
-        steps.add(new ActionStep("举臂踮足", "举臂踮足", 10, "/media/stretch/6.mp4"));
+        steps.add(new ActionStep("开合舒胸", "开合舒胸", 60, "/media/stretch/1.mp4"));
+        steps.add(new ActionStep("交臂撑肩", "交臂撑肩", 60, "/media/stretch/2.mp4"));
+        steps.add(new ActionStep("展背舒肩", "展背舒肩", 60, "/media/stretch/3.mp4"));
+        steps.add(new ActionStep("侧转舒展", "侧转舒展", 60, "/media/stretch/4.mp4"));
+        steps.add(new ActionStep("踮脚甩臂", "踮脚甩臂", 60, "/media/stretch/5.mp4"));
+        steps.add(new ActionStep("举臂踮足", "举臂踮足", 60, "/media/stretch/6.mp4"));
         totalDuration = steps.stream().mapToInt(s -> s.duration).sum();
     }
 

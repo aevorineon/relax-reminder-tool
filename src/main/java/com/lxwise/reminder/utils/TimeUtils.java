@@ -7,6 +7,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
+/**
+ * 时间工具类
+ */
 public class TimeUtils {
 
     private static final DateTimeFormatter F =
@@ -46,10 +49,10 @@ public class TimeUtils {
             LocalDateTime dt = LocalDateTime.parse(time,
                     DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
 
-            // 👉 推荐1：去掉年
+            // 去掉年
             return dt.format(DateTimeFormatter.ofPattern("MM-dd HH:mm:ss"));
 
-            // 👉 如果你想更极致压缩（可选）
+            // 如果你想更极致压缩
             // return dt.format(DateTimeFormatter.ofPattern("HH:mm:ss"));
 
         } catch (Exception e) {

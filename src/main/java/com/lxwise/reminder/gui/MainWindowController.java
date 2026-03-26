@@ -3,36 +3,40 @@ package com.lxwise.reminder.gui;
 import atlantafx.base.theme.Styles;
 import atlantafx.base.theme.Tweaks;
 import cn.hutool.core.util.StrUtil;
-import com.lxwise.reminder.Configuration;
+import com.lxwise.reminder.ReminderApplication;
 import com.lxwise.reminder.client.ReminderRecordClient;
 import com.lxwise.reminder.client.SettingClient;
+import com.lxwise.reminder.core.ReminderRecordService;
 import com.lxwise.reminder.core.ReminderService;
 import com.lxwise.reminder.model.*;
 import com.lxwise.reminder.utils.*;
+import javafx.animation.Animation;
+import javafx.animation.ScaleTransition;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.chart.LineChart;
 import javafx.scene.chart.PieChart;
 import javafx.scene.chart.XYChart;
 import javafx.scene.control.*;
-
-import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.*;
 import javafx.scene.media.Media;
 import javafx.scene.media.MediaPlayer;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
+import javafx.util.Duration;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.material2.Material2MZ;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
 import java.io.File;
 import java.net.URL;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -62,8 +66,8 @@ public class MainWindowController implements Initializable {
     private Button startButton;
     @FXML
     private Button stopButton;
-    @FXML
-    private Button testButton;
+//    @FXML
+//    private Button testButton;
 
     // 高级设置UI组件
     // 提醒文案
@@ -99,32 +103,37 @@ public class MainWindowController implements Initializable {
     //记录分页模型
     private final ReminderRecordModel viewModel = new ReminderRecordModel();
 
-    private ObservableList<ReminderRecordProperty> originalNodeData;
+    // 一周统计组件
+    @FXML
+    private TabPane tabPane;
+    @FXML
+    private ToggleButton todayBtn, threeDaysBtn, sevenDaysBtn, oneMonthBtn;
+    @FXML
+    private Label totalRemindersLabel, totalSitTimeLabel, achievementRateLabel, maxSitTimeLabel, totalPostponeLabel, avgSitTimeLabel;
+    @FXML
+    private Label reminderChangeLabel, reminderTrendIcon, sitTimeChangeLabel, sitTimeTrendIcon;
+    @FXML
+    private LineChart<String, Number> weeklyWorkTrendChart;
+    @FXML
+    private LineChart<String, Number> weeklyPostponeTrendChart;
 
-    // 新增字段
-    @FXML private TabPane tabPane;
-    @FXML private ToggleButton todayBtn, threeDaysBtn, sevenDaysBtn, oneMonthBtn;
-    @FXML private Label totalRemindersLabel, totalSitTimeLabel, achievementRateLabel, maxSitTimeLabel,totalPostponeLabel,avgSitTimeLabel;
-    @FXML private LineChart<String, Number> weeklyWorkTrendChart;
-    @FXML private LineChart<String, Number> weeklyPostponeTrendChart;
-
-    @FXML private PieChart workRestPieChart;
-    @FXML private Label reminderChangeLabel;
-    @FXML private Label reminderTrendIcon;
-    @FXML private Label sitTimeChangeLabel;
-    @FXML private Label sitTimeTrendIcon;
+    @FXML
+    private PieChart workRestPieChart;
+    @FXML
+    private HBox pieLegendBox;
 
     private ToggleGroup timeRangeGroup;
-    private boolean statsTabLoaded = false; // 懒加载标记
-    @FXML
-    private Button exportReportButton;
+    // 懒加载标记
+    private boolean statsTabLoaded = false;
 
     // 配置相关
     private final SettingProperty config = SettingClient.get();
     private ReminderService reminderService;
     private TrayManager trayManager;
-    private MediaPlayer mediaPlayer;      // 音频播放器
-    private boolean isPlaying = false;    // 当前是否正在播放（可选，可根据 mediaPlayer 状态判断）
+    // 音频播放器
+    private MediaPlayer mediaPlayer;
+    // 当前是否正在播放（可选，可根据 mediaPlayer 状态判断）
+    private boolean isPlaying = false;
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
@@ -139,7 +148,6 @@ public class MainWindowController implements Initializable {
             // 优化倒计时UI样式
             countdownLabel.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #2c3e50;");
         }
-
 
         // 初始状态：停止按钮禁用
         stopButton.setDisable(true);
@@ -158,6 +166,25 @@ public class MainWindowController implements Initializable {
 
         });
 
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+
+            try {
+
+                logger.info("JVM Shutdown Hook 触发");
+
+                // 写当前状态
+                reminderService.flushOnShutdown();
+
+                // 等待写库完成
+                ReminderRecordService.shutdownAndAwait();
+
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+
+        }));
+
+        // 初始化系统托盘
         trayManager = new TrayManager(
                 this::startReminder,
                 this::stopReminder,
@@ -166,46 +193,11 @@ public class MainWindowController implements Initializable {
         );
 
         trayManager.initTray();
-
-
-        // 初始化时间段选择按钮组（仅当 tab 已加载时才响应）
-        initTimeRangeSelector();
-
-        // 监听 Tab 切换，实现懒加载
-        tabPane.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
-
-            if (newTab == null) return;
-
-            String tabName = newTab.getText();
-
-            Platform.runLater(() -> {
-
-                switch (tabName) {
-
-                    case "提醒记录" -> {
-
-                        // 第一次初始化表结构
-                        if (reminderRecordsTable.getColumns().isEmpty()) {
-                            initializeReminderRecordsTable();
-                        }
-
-                        // 每次切换都刷新数据
-                        refreshReminderRecordsTable();
-                    }
-
-                    case "数据统计" -> {
-
-                        // 每次都重新加载统计（你现在是懒加载一次，这里改成每次）
-                        loadStatisticsForSelectedRange();
-                    }
-                }
-
-            });
-        });
     }
 
     /**
      * 更新倒计时标签
+     *
      * @param seconds
      */
     private void updateCountdownLabel(int seconds) {
@@ -223,7 +215,7 @@ public class MainWindowController implements Initializable {
                     phase + " " + String.format("%02d:%02d", min, sec)
             );
 
-            trayManager.updateTooltip(phase, seconds,false);
+            trayManager.updateTooltip(phase, seconds, false);
 
         });
     }
@@ -261,11 +253,11 @@ public class MainWindowController implements Initializable {
      */
     private void exitApplication() {
 
-        logger.info("退出程序,释放资源");
-        SettingClient.debounce().cancel();
-        Platform.exit();
-        System.exit(0);
+        logger.info("托盘点击退出");
 
+        Platform.runLater(() -> {
+            ReminderApplication.exitApp();
+        });
     }
 
 
@@ -347,10 +339,10 @@ public class MainWindowController implements Initializable {
         stopButton.setOnAction(event -> {
             stopReminder();
         });
-        // 测试按钮点击事件
-        testButton.setOnAction(event -> {
-            reminderService.forceTimeout();
-        });
+//        // 测试按钮点击事件
+//        testButton.setOnAction(event -> {
+//            reminderService.forceTimeout();
+//        });
         // 试听音频按钮点击事件
         // 初始化按钮图标（默认播放）
         testSoundButton.setGraphic(new FontIcon(Material2MZ.PLAY_ARROW));
@@ -380,6 +372,39 @@ public class MainWindowController implements Initializable {
                 clearReminderRecords();
             });
         }
+
+        // 监听 Tab 切换，实现懒加载
+        tabPane.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
+
+            if (newTab == null) return;
+
+            String tabName = newTab.getText();
+
+            Platform.runLater(() -> {
+
+                switch (tabName) {
+
+                    case "提醒记录" -> {
+
+                        // 第一次初始化表结构
+                        if (reminderRecordsTable.getColumns().isEmpty()) {
+                            initializeReminderRecordsTable();
+                        }
+
+                        // 每次切换都刷新数据
+                        refreshReminderRecordsTable();
+                    }
+
+                    case "数据统计" -> {
+                        // 初始化时间段选择按钮组（仅当 tab 已加载时才响应）
+                        initTimeRangeSelector();
+                        // 每次都重新加载统计（你现在是懒加载一次，这里改成每次）
+                        loadStatisticsForSelectedRange();
+                    }
+                }
+
+            });
+        });
     }
 
     /**
@@ -443,7 +468,6 @@ public class MainWindowController implements Initializable {
     }
 
 
-
     /**
      * 清空提醒记录
      */
@@ -503,8 +527,6 @@ public class MainWindowController implements Initializable {
             testSoundButton.setGraphic(new FontIcon(Material2MZ.PLAY_ARROW));
             isPlaying = false;
         }
-
-        soundFilePath.setText(Configuration.DEFAULT_SOUND_FILE);
         soundFilePath.setText(SettingProperty.DEFAULT_SOUND_FILE);
         config.setAudioAddress(SettingProperty.DEFAULT_SOUND_FILE);
         MessageUtils.success("已恢复默认提示音！");
@@ -557,7 +579,7 @@ public class MainWindowController implements Initializable {
         selfStartCheckBox.setDisable(false);
 
         countdownLabel.setText("未开始");
-        trayManager.updateTooltip("未开始", 0,true);
+        trayManager.updateTooltip("未开始", 0, true);
 
     }
 
@@ -584,74 +606,378 @@ public class MainWindowController implements Initializable {
      * 加载选定范围的统计数据
      */
     private void loadStatisticsForSelectedRange() {
+
+        statsTabLoaded = true;
+
         Toggle selected = timeRangeGroup.getSelectedToggle();
+
         LocalDate endDate = LocalDate.now();
         LocalDate startDate = determineStartDate(selected, endDate);
+
+        String startStr = startDate.toString();
+        String endStr = endDate.toString();
+
+        // 汇总
+        Map<String, Object> summary = ReminderRecordClient.getSummaryStats(startStr, endStr);
+
+        updateSummaryCards(summary);
+        updatePieChart(summary);
+
+        // 环比
         int days = (int) ChronoUnit.DAYS.between(startDate, endDate) + 1;
 
-        String startStr = startDate.format(DateTimeFormatter.ISO_LOCAL_DATE);
-        String endStr = endDate.format(DateTimeFormatter.ISO_LOCAL_DATE);
-
-        // 当前周期数据
-        Map<String, Object> summary = ReminderRecordClient.getSummaryStats(startStr, endStr);
-        updateSummaryCards(summary);
-        updatePieChart(summary); // 新增：更新饼图
-
-        // 上一周期数据
-        LocalDate prevStartDate = startDate.minusDays(days);
-        LocalDate prevEndDate = startDate.minusDays(1);
-        Map<String, Object> prevSummary = ReminderRecordClient.getSummaryStats(
-                prevStartDate.format(DateTimeFormatter.ISO_LOCAL_DATE),
-                prevEndDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
+        Map<String, Object> prev = ReminderRecordClient.getSummaryStats(
+                startDate.minusDays(days).toString(),
+                startDate.minusDays(1).toString()
         );
-        updateComparison(summary, prevSummary); // 新增：更新环比
 
-        // 每日趋势（不变）
-        List<Map<String, Object>> dailyCounts = ReminderRecordClient.getDailyReminderCounts(startStr, endStr);
-        updateTrendChart(dailyCounts, startDate, endDate);
+        loadComparisonAlwaysWeekly();
+
+        // 趋势
+        updateWorkTrend(startDate, endDate);
+        updatePostponeTrend(startDate, endDate);
+    }
+
+    /**
+     * 更新坐时趋势
+     * @param start
+     * @param end
+     */
+    private void updateWorkTrend(LocalDate start, LocalDate end) {
+
+        List<Map<String, Object>> list =
+                ReminderRecordClient.getDailyWorkTrend(start.toString(), end.toString());
+
+        Map<String, Number> map = toMap(list);
+
+        XYChart.Series<String, Number> series = new XYChart.Series<>();
+        series.setName("坐时(小时)");
+
+        fillSeries(series, map, start, end,
+                v -> v.doubleValue() / 3600,
+                "小时");
+
+        weeklyWorkTrendChart.getData().setAll(series);
+    }
+
+    /**
+     * 更新推迟趋势
+     * @param start
+     * @param end
+     */
+    private void updatePostponeTrend(LocalDate start, LocalDate end) {
+
+        List<Map<String, Object>> list =
+                ReminderRecordClient.getDailyPostponeTrend(start.toString(), end.toString());
+
+        Map<String, Number> map = toMap(list);
+
+        XYChart.Series<String, Number> series = new XYChart.Series<>();
+        series.setName("推迟次数");
+
+        fillSeries(series, map, start, end,
+                Number::intValue,
+                "次");
+
+        weeklyPostponeTrendChart.getData().setAll(series);
+    }
+
+    /**
+     * 转map
+     *
+     * @param list
+     * @return
+     */
+    private Map<String, Number> toMap(List<Map<String, Object>> list) {
+
+        Map<String, Number> map = new HashMap<>();
+
+        for (Map<String, Object> row : list) {
+            map.put((String) row.get("date"), toLong(row.get("total")));
+        }
+
+        return map;
+    }
+
+    /**
+     * 填充趋势图公用方法
+     *
+     * @param series
+     * @param map
+     * @param start
+     * @param end
+     * @param converter
+     */
+    private void fillSeries(XYChart.Series<String, Number> series,
+                            Map<String, Number> map,
+                            LocalDate start,
+                            LocalDate end,
+                            java.util.function.Function<Number, Number> converter,
+                            String tooltipSuffix) {
+
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MM-dd");
+
+        LocalDate cur = start;
+
+        while (!cur.isAfter(end)) {
+
+            String key = cur.toString();
+
+            Number raw = map.getOrDefault(key, 0);   // 原始值（秒 or 次数）
+            Number converted = converter.apply(raw); // 转换后（小时 or 次）
+
+            XYChart.Data<String, Number> data =
+                    new XYChart.Data<>(cur.format(fmt), converted);
+
+            data.nodeProperty().addListener((obs, oldNode, node) -> {
+
+                if (node != null) {
+
+                    String msg;
+
+                    if ("小时".equals(tooltipSuffix)) {
+                        msg = String.format("%s: %.1f 小时", data.getXValue(), converted.doubleValue());
+                    } else {
+                        msg = String.format("%s: %d 次", data.getXValue(), raw.intValue());
+                    }
+
+                    Tooltip tooltip = new Tooltip(msg);
+                    tooltip.setShowDelay(javafx.util.Duration.millis(100));
+                    tooltip.getStyleClass().add("tooltip-reminder");
+
+                    // 性能优化：设置显示延迟（可选）
+                    tooltip.setShowDelay(javafx.util.Duration.millis(100));
+                    Tooltip.install(node, tooltip);
+
+                    node.setOnMouseEntered(e -> {
+                        node.setScaleX(1.4);
+                        node.setScaleY(1.4);
+                    });
+
+                    node.setOnMouseExited(e -> {
+                        node.setScaleX(1.0);
+                        node.setScaleY(1.0);
+                    });
+                }
+            });
+
+            series.getData().add(data);
+
+            cur = cur.plusDays(1);
+        }
     }
 
     /**
      * 更新饼图：总坐时 vs 总休息时间（单位：秒）
+     *
      * @param summary
      */
     private void updatePieChart(Map<String, Object> summary) {
-        long workSeconds = toLong(summary.get("totalSitSeconds"));
-        long restSeconds = toLong(summary.get("totalRelaxSeconds"));
 
-        ObservableList<PieChart.Data> pieData = FXCollections.observableArrayList(
-                new PieChart.Data("坐时", workSeconds),
-                new PieChart.Data("休息", restSeconds)
+        long sit = toLong(summary.get("totalSitSeconds"));
+        long relax = toLong(summary.get("totalRelaxSeconds"));
+
+        double total = sit + relax;
+
+        PieChart.Data sitData = new PieChart.Data("工作", sit);
+        PieChart.Data relaxData = new PieChart.Data("休息", relax);
+
+        ObservableList<PieChart.Data> list = FXCollections.observableArrayList(
+                sitData, relaxData
         );
-        workRestPieChart.setData(pieData);
-        workRestPieChart.setTitle(String.format("总计 %.1f 小时", (workSeconds + restSeconds) / 3600.0));
+
+        workRestPieChart.setData(list);
+
+        workRestPieChart.setTitle(
+                String.format("总计 %.1f 小时", total / 3600.0)
+        );
+
+        // 核心：延迟一帧，确保 node 已经渲染
+        Platform.runLater(() -> {
+
+            for (PieChart.Data data : list) {
+
+                Node node = data.getNode();
+
+                if (node == null) continue;
+
+                double percent = total == 0 ? 0 :
+                        data.getPieValue() * 100.0 / total;
+
+                String msg = String.format(
+                        "%s\n%.1f 小时 (%.1f%%)",
+                        data.getName(),
+                        data.getPieValue() / 3600.0,
+                        percent
+                );
+
+                Tooltip tooltip = new Tooltip(msg);
+                tooltip.setShowDelay(javafx.util.Duration.millis(100));
+
+                Tooltip.install(node, tooltip);
+
+                // ===== 🎬 动画定义 =====
+
+                ScaleTransition scaleUp = new ScaleTransition(Duration.millis(180), node);
+                scaleUp.setToX(1.12);
+                scaleUp.setToY(1.12);
+
+                ScaleTransition scaleDown = new ScaleTransition(Duration.millis(180), node);
+                scaleDown.setToX(1.0);
+                scaleDown.setToY(1.0);
+
+                // 呼吸动画（循环轻微缩放）
+                ScaleTransition pulse = new ScaleTransition(Duration.millis(900), node);
+                pulse.setToX(1.16);
+                pulse.setToY(1.16);
+                pulse.setAutoReverse(true);
+                pulse.setCycleCount(Animation.INDEFINITE);
+
+                // ===== 事件 =====
+
+                node.setOnMouseEntered(e -> {
+                    scaleDown.stop();
+                    scaleUp.playFromStart();
+                    pulse.playFromStart();
+                });
+
+                node.setOnMouseExited(e -> {
+                    pulse.stop();
+                    scaleDown.playFromStart();
+                });
+            }
+        });
+
+        // 图例
+        pieLegendBox.getChildren().clear();
+
+        pieLegendBox.getChildren().addAll(
+                createLegendItem("工作", sit, sitData),
+                createLegendItem("休息", relax, relaxData)
+        );
     }
 
     /**
-     * 更新环比标签
-     * @param current
-     * @param previous
+     * 图例组件
+     *
+     * @param name
+     * @param value
+     * @param data
+     * @return
      */
-    private void updateComparison(Map<String, Object> current, Map<String, Object> previous) {
+    private Node createLegendItem(String name, long value, PieChart.Data data) {
+
+        Region colorBox = new Region();
+        colorBox.setPrefSize(12, 12);
+
+        Label text = new Label(
+                String.format("%s：%.1f 小时", name, value / 3600.0)
+        );
+
+        HBox box = new HBox(6, colorBox, text);
+        box.setAlignment(Pos.CENTER_LEFT);
+
+        Platform.runLater(() -> {
+
+            Node node = data.getNode();
+
+            if (node != null) {
+
+                node.applyCss(); // 强制应用CSS（关键）
+
+                String colorClass = node.getStyleClass().stream()
+                        .filter(s -> s.startsWith("default-color"))
+                        .findFirst()
+                        .orElse("default-color0");
+
+                colorBox.getStyleClass().setAll(colorClass, "chart-pie");
+            }
+        });
+
+        return box;
+    }
+
+    /**
+     * 本周 vs 上周 环比（单方法完整实现）
+     * 不受时间筛选影响
+     * 保留原 UI 风格（↑ ↓ → + 颜色）
+     * 修复除0 / 数据异常
+     */
+    private void loadComparisonAlwaysWeekly() {
+
+        LocalDate today = LocalDate.now();
+
+        // ===== 本周（周一 ~ 今天）=====
+        LocalDate thisWeekStart = today.with(DayOfWeek.MONDAY);
+        LocalDate thisWeekEnd = today;
+
+        // ===== 上周（完整一周）=====
+        LocalDate lastWeekStart = thisWeekStart.minusWeeks(1);
+        LocalDate lastWeekEnd = thisWeekStart.minusDays(1);
+
+        Map<String, Object> current = ReminderRecordClient.getSummaryStats(
+                thisWeekStart.toString(),
+                thisWeekEnd.toString()
+        );
+
+        Map<String, Object> previous = ReminderRecordClient.getSummaryStats(
+                lastWeekStart.toString(),
+                lastWeekEnd.toString()
+        );
+
+        // ===== 提醒次数环比 =====
         long curReminders = toLong(current.get("totalReminders"));
         long prevReminders = toLong(previous.get("totalReminders"));
-        double reminderChange = prevReminders == 0 ? 0 : (curReminders - prevReminders) * 100.0 / prevReminders;
-        reminderChangeLabel.setText(String.format("%+.1f%%", reminderChange));
-        reminderTrendIcon.setText(reminderChange > 0 ? "↑" : reminderChange < 0 ? "↓" : "→");
-        reminderTrendIcon.setStyle(reminderChange > 0 ? "-fx-text-fill: #d32f2f;" :
-                reminderChange < 0 ? "-fx-text-fill: #388e3c;" : "-fx-text-fill: #757575;");
 
+        double reminderChange;
+
+        if (prevReminders == 0) {
+            reminderChange = (curReminders == 0) ? 0 : 100;
+        } else {
+            reminderChange = (curReminders - prevReminders) * 100.0 / prevReminders;
+        }
+
+        reminderChangeLabel.setText(String.format("%+.1f%%", reminderChange));
+
+        if (reminderChange > 0.01) {
+            reminderTrendIcon.setText("↑");
+            reminderTrendIcon.setStyle("-fx-text-fill: #d32f2f;");
+        } else if (reminderChange < -0.01) {
+            reminderTrendIcon.setText("↓");
+            reminderTrendIcon.setStyle("-fx-text-fill: #388e3c;");
+        } else {
+            reminderTrendIcon.setText("→");
+            reminderTrendIcon.setStyle("-fx-text-fill: #757575;");
+        }
+        // ===== 坐时环比 =====
         long curSit = toLong(current.get("totalSitSeconds"));
         long prevSit = toLong(previous.get("totalSitSeconds"));
-        double sitChange = prevSit == 0 ? 0 : (curSit - prevSit) * 100.0 / prevSit;
+
+        double sitChange;
+
+        if (prevSit == 0) {
+            sitChange = (curSit == 0) ? 0 : 100;
+        } else {
+            sitChange = (curSit - prevSit) * 100.0 / prevSit;
+        }
+
         sitTimeChangeLabel.setText(String.format("%+.1f%%", sitChange));
-        sitTimeTrendIcon.setText(sitChange > 0 ? "↑" : sitChange < 0 ? "↓" : "→");
-        sitTimeTrendIcon.setStyle(sitChange > 0 ? "-fx-text-fill: #d32f2f;" :
-                sitChange < 0 ? "-fx-text-fill: #388e3c;" : "-fx-text-fill: #757575;");
+
+        if (sitChange > 0.01) {
+            sitTimeTrendIcon.setText("↑");
+            sitTimeTrendIcon.setStyle("-fx-text-fill: #d32f2f;");
+        } else if (sitChange < -0.01) {
+            sitTimeTrendIcon.setText("↓");
+            sitTimeTrendIcon.setStyle("-fx-text-fill: #388e3c;");
+        } else {
+            sitTimeTrendIcon.setText("→");
+            sitTimeTrendIcon.setStyle("-fx-text-fill: #757575;");
+        }
     }
 
     /**
      * 确定开始日期
+     *
      * @param selected
      * @param endDate
      * @return
@@ -665,95 +991,60 @@ public class MainWindowController implements Initializable {
 
     /**
      * 安全转换：将可能的字符串转为 long
+     *
      * @param obj
      * @return
      */
     private long toLong(Object obj) {
         if (obj == null) return 0L;
         if (obj instanceof Number) return ((Number) obj).longValue();
-        try { return Long.parseLong(obj.toString()); } catch (NumberFormatException e) { return 0L; }
+        try {
+            return Long.parseLong(obj.toString());
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
     }
 
     /**
      * 安全转换：将可能的字符串转为 Double
+     *
      * @param obj
      * @return
      */
     private double toDouble(Object obj) {
         if (obj == null) return 0.0;
         if (obj instanceof Number) return ((Number) obj).doubleValue();
-        try { return Double.parseDouble(obj.toString()); } catch (NumberFormatException e) { return 0.0; }
+        try {
+            return Double.parseDouble(obj.toString());
+        } catch (NumberFormatException e) {
+            return 0.0;
+        }
     }
 
     /**
      * 更新统计卡片
+     *
      * @param summary
      */
     private void updateSummaryCards(Map<String, Object> summary) {
-        long totalReminders = toLong(summary.getOrDefault("totalReminders", 0));
-        long totalSitSeconds = toLong(summary.getOrDefault("totalSitSeconds", 0));
-        long maxSitSeconds = toLong(summary.getOrDefault("maxSitSeconds", 0));
-        long totalRelaxSeconds = toLong(summary.getOrDefault("totalRelaxSeconds", 0));
 
-        double totalSitHours = totalSitSeconds / 3600.0;
-        long maxSitMinutes = maxSitSeconds / 60;
-        double achievement = (totalSitSeconds == 0) ? 0 : (double) totalRelaxSeconds / totalSitSeconds * 100;
+        long reminders = toLong(summary.get("totalReminders"));
+        long postpone = toLong(summary.get("totalPostpone"));
+        long sit = toLong(summary.get("totalSitSeconds"));
+        long maxSit = toLong(summary.get("maxSitSeconds"));
+        double avgSit = toDouble(summary.get("avgSitSeconds"));
+        long relax = toLong(summary.get("totalRelaxSeconds"));
+        long success = toLong(summary.get("successRelaxCount"));
 
-        totalRemindersLabel.setText(String.valueOf(totalReminders));
-        totalSitTimeLabel.setText(String.format("%.1f", totalSitHours));
-        achievementRateLabel.setText(String.format("%.0f%%", achievement));
-        maxSitTimeLabel.setText(String.valueOf(maxSitMinutes));
-    }
+        totalRemindersLabel.setText(String.valueOf(reminders));
+        totalPostponeLabel.setText(String.valueOf(postpone));
 
-    /**
-     * 更新提醒次数趋势
-     * @param dailyCounts
-     * @param startDate
-     * @param endDate
-     */
-    private void updateTrendChart(List<Map<String, Object>> dailyCounts, LocalDate startDate, LocalDate endDate) {
-        Map<String, Number> countMap = new HashMap<>();
-        for (Map<String, Object> row : dailyCounts) {
-            String date = (String) row.get("date");
-            Number count = toLong(row.get("count"));
-            if (date != null) countMap.put(date, count);
-        }
+        totalSitTimeLabel.setText(String.format("%.1f", sit / 3600.0));
+        maxSitTimeLabel.setText(String.valueOf(maxSit / 60));
+        avgSitTimeLabel.setText(String.format("%.1f", avgSit / 60));
 
-        XYChart.Series<String, Number> series = new XYChart.Series<>();
-        series.setName("提醒次数");
-        DateTimeFormatter displayFormatter = DateTimeFormatter.ofPattern("MM-dd");
-
-        LocalDate current = startDate;
-        while (!current.isAfter(endDate)) {
-            String dateKey = current.format(DateTimeFormatter.ISO_LOCAL_DATE);
-            Number count = countMap.getOrDefault(dateKey, 0);
-            series.getData().add(new XYChart.Data<>(current.format(displayFormatter), count));
-            current = current.plusDays(1);
-        }
-
-        weeklyWorkTrendChart.getData().clear();
-        weeklyWorkTrendChart.getData().add(series);
-
-        // 2. 为每个点绑定 Tooltip (简洁高效的方式)
-        for (XYChart.Data<String, Number> data : series.getData()) {
-            Node node = data.getNode();
-            if (node != null) {
-                // 创建提示文本
-                String msg = String.format("%s: %d次", data.getXValue(), data.getYValue().intValue());
-                Tooltip tooltip = new Tooltip(msg);
-                tooltip.getStyleClass().add("tooltip-reminder");
-
-                // 性能优化：设置显示延迟（可选）
-                tooltip.setShowDelay(javafx.util.Duration.millis(100));
-
-                // 绑定到节点
-                Tooltip.install(node, tooltip);
-
-                // 交互增强：鼠标移入缩放点效果
-                node.setOnMouseEntered(e -> node.setScaleX(1.4));
-                node.setOnMouseExited(e -> node.setScaleX(1.0));
-            }
-        }
+        double rate = reminders == 0 ? 0 : success * 100.0 / reminders;
+        achievementRateLabel.setText(String.format("%.0f%%", rate));
     }
 
     /**
@@ -804,7 +1095,7 @@ public class MainWindowController implements Initializable {
 
                                     String text = switch (method) {
                                         case "WORK" -> "💻 工作";
-                                        case "RELAX" -> "🧘 休息";
+                                        case "RELAX" -> "\uD83C\uDFA7 休息";
                                         case "STOP" -> "💻 工作";
                                         default -> method;
                                     };
@@ -812,7 +1103,7 @@ public class MainWindowController implements Initializable {
                                     return new ReadOnlyStringWrapper(text);
                                 },
 
-                                // ✅ 时间格式化（核心改动）
+                                // 时间格式化（核心改动）
                                 "reminderStartTime", param ->
                                         new ReadOnlyStringWrapper(formatTimeSmart(param.getValue().getReminderStartTime())),
 
@@ -830,7 +1121,7 @@ public class MainWindowController implements Initializable {
 
                         ))
 
-                        // ⭐ 顺序（非常关键）
+                        // 顺序
                         .order(
                                 "method",
                                 "reminderStartTime",

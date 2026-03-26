@@ -22,13 +22,19 @@ import java.io.File;
 import java.net.URL;
 import java.util.function.Consumer;
 
+/**
+ * 提醒服务 核心
+ */
 public class ReminderService {
     private static Logger logger = LoggerFactory.getLogger(ReminderService.class);
 
+    // 配置
     private final SettingProperty config;
 
+    // 倒计时定时器
     private Timeline timeline;
 
+    // 当前秒数
     private int currentSeconds;
 
     /**
@@ -36,9 +42,13 @@ public class ReminderService {
      */
     private boolean isWorkPhase = true;
 
+    // 倒计时监听器
     private Consumer<Integer> tickListener;
+
+    // 阶段监听器
     private Consumer<Boolean> phaseListener;
 
+    // 当前提醒窗口
     private BaseFullScreenOverlay currentReminder;
 
     /**
@@ -57,14 +67,24 @@ public class ReminderService {
     // 休息开始时间
     private String relaxStartTime;
 
+    /**
+     * 构造函数
+     *
+     * @param config
+     */
     public ReminderService(SettingProperty config) {
         this.config = config;
 
+        // 初始化工作阶段
         resetWorkPhase();
 
+        // 绑定配置
         bindConfigListener();
     }
 
+    /**
+     * 绑定配置监听器
+     */
     private void bindConfigListener() {
 
         config.reminderIntervalProperty().addListener((obs, oldVal, newVal) -> {
@@ -77,6 +97,9 @@ public class ReminderService {
 
     }
 
+    /**
+     * 配置变化时，重新初始化倒计时
+     */
     private void onConfigChanged() {
 
         Platform.runLater(() -> {
@@ -91,13 +114,14 @@ public class ReminderService {
 
             }
 
+            // 通知其他类的的倒计时变化
             notifyTick();
 
         });
 
     }
 
-    /* ---------------- UI Listener ---------------- */
+    /* ---------------- UI 监听 ---------------- */
 
     public void setTickListener(Consumer<Integer> tickListener) {
         this.tickListener = tickListener;
@@ -107,8 +131,11 @@ public class ReminderService {
         this.phaseListener = phaseListener;
     }
 
-    /* ---------------- Timer Control ---------------- */
+    /* ---------------- Timer 组件逻辑 ---------------- */
 
+    /**
+     * 启动倒计时
+     */
     public void start() {
 
         if (timeline == null) {
@@ -122,7 +149,7 @@ public class ReminderService {
 
         if (timeline.getStatus() != Animation.Status.RUNNING) {
 
-            // ✅ 只有“首次启动 or 停止后再启动”才记录
+            // 只有“首次启动 or 停止后再启动”才记录
             if (workStartTime == null) {
                 workStartTime = TimeUtils.now();
             }
@@ -131,6 +158,9 @@ public class ReminderService {
         }
     }
 
+    /**
+     * 停止倒计时
+     */
     public void stop() {
 
         if (timeline != null) {
@@ -154,16 +184,21 @@ public class ReminderService {
 
         closeReminder();
 
-        // ✅ 清理状态（比 reset 更安全）
+        // 清理状态（比 reset 更安全）
         workStartTime = null;
         relaxStartTime = null;
 
+        // 重置工作阶段
         resetWorkPhase();
 
+        // 通知首页和系统托盘阶段变化
         notifyPhase();
         notifyTick();
     }
 
+    /**
+     * 暂停倒计时
+     */
     public void pause() {
         if (timeline != null && timeline.getStatus() == Animation.Status.RUNNING) {
             timeline.pause();
@@ -174,6 +209,9 @@ public class ReminderService {
         }
     }
 
+    /**
+     * 恢复倒计时
+     */
     public void resume() {
         if (timeline != null && timeline.getStatus() != Animation.Status.RUNNING) {
             timeline.play();
@@ -186,6 +224,9 @@ public class ReminderService {
 
     /* ---------------- Tick ---------------- */
 
+    /**
+     * 每秒调用一次
+     */
     private void onTick() {
 
         if (phaseSwitching) return;
@@ -204,8 +245,11 @@ public class ReminderService {
         notifyTick();
     }
 
-    /* ---------------- Phase Logic ---------------- */
+    /* ---------------- 休息/工作 Phase 逻辑 ---------------- */
 
+    /**
+     * 阶段结束
+     */
     private void phaseFinished() {
 
         if (phaseSwitching) return;
@@ -218,12 +262,13 @@ public class ReminderService {
 
             if (isWorkPhase) {
 
-                // ✅ 写：工作结束
+                //写：工作结束
                 ReminderRecordFacade.onWorkEnd(workStartTime, now);
 
-                // ✅ 进入休息
+                //进入休息
                 relaxStartTime = now;
 
+                //显示提醒窗口
                 showBreakReminder();
                 isWorkPhase = false;
 
@@ -235,10 +280,10 @@ public class ReminderService {
                 closeReminder();
             }
 
-            // ✅ 写：休息结束
+            // 写：休息结束
             ReminderRecordFacade.onRelaxEnd(relaxStartTime, now);
 
-            // ✅ 进入工作
+            //  进入工作
             workStartTime = now;
 
             isWorkPhase = true;
@@ -254,34 +299,40 @@ public class ReminderService {
         }
     }
 
+    /**
+     * 重置工作阶段
+     */
     private void resetWorkPhase() {
 
         isWorkPhase = true;
 
         currentSeconds = config.getReminderInterval() * 60;
 
-        workStartTime = TimeUtils.now(); // ✅ 关键
+        // 记录工作开始时间
+        workStartTime = TimeUtils.now();
     }
 
-    /* ---------------- Reminder Window ---------------- */
+    /* ---------------- 提醒窗口 ---------------- */
 
 
+    /**
+     * 显示休息提醒窗口
+     */
     private void showBreakReminder() {
 
         Platform.runLater(() -> {
 
             closeReminder();
 
+            // 倒计时模式
             if ("MODE_COUNTDOWN".equalsIgnoreCase(config.getHideMode())) {
 
-                currentReminder =
-                        new FullScreenReminder(config.getRelaxTips(), this);
+                currentReminder = new FullScreenReminder(config.getRelaxTips(), this);
                 // 用配置时间
                 currentSeconds = config.getRelaxInterval() * 60;
             } else {
             // 肩颈操模式
-                currentReminder =
-                        new StretchFullScreenReal(StretchFullScreenReal.Mode.FAST);
+                currentReminder = new StretchFullScreenReal(StretchFullScreenReal.Mode.FAST);
 
                 // 动画结束后进入工作阶段
                 currentReminder.setOnFinished(() -> Platform.runLater(() -> {
@@ -294,12 +345,16 @@ public class ReminderService {
             notifyTick();
             currentReminder.show();
 
+            // 播放音频
             if (config.getPromptAudio()) {
                 playRelaxSound();
             }
         });
     }
 
+    /**
+     * 关闭提醒窗口
+     */
     private void closeReminder() {
 
         if (currentReminder != null) {
@@ -307,6 +362,11 @@ public class ReminderService {
             currentReminder.close();
 
             currentReminder = null;
+
+            if (mediaPlayer != null) {
+                mediaPlayer.stop();
+                mediaPlayer.dispose();
+            }
         }
     }
 
@@ -317,14 +377,14 @@ public class ReminderService {
 
         String now = TimeUtils.now();
 
-        // ✅ 写：休息结束
+        // 写：休息结束
         ReminderRecordFacade.onRelaxEnd(relaxStartTime, now);
 
         stopRelaxSound();
 
         closeReminder();
 
-        // ✅ 进入工作
+        // 进入工作
         workStartTime = now;
 
         isWorkPhase = true;
@@ -336,13 +396,16 @@ public class ReminderService {
         resume();
     }
 
-    /* ---------------- Actions ---------------- */
+    /* ---------------- 提醒窗口上的Actions ---------------- */
 
+    /**
+     * 推迟休息
+     */
     public void postpone() {
 
         String now = TimeUtils.now();
 
-        // ✅ 记录当前休息被打断
+        // 记录当前休息被打断
         ReminderRecordFacade.onStopRelax(relaxStartTime, now);
 
         ReminderRecordFacade.onPostpone(now);
@@ -351,7 +414,8 @@ public class ReminderService {
 
         isWorkPhase = true;
 
-        workStartTime = now; // ✅ 新一轮开始
+        // 进入新的一轮工作
+        workStartTime = now;
 
         currentSeconds = 10 * 60;
 
@@ -361,13 +425,17 @@ public class ReminderService {
         resume();
     }
 
+    /**
+     * 忽略休息
+     */
     public void dismiss() {
 
         String now = TimeUtils.now();
 
-        // ✅ 只记录一种行为：DISMISS（带完整时间）
+        // 只记录一种行为：DISMISS（带完整时间）
         ReminderRecordFacade.onDismiss(relaxStartTime, now);
 
+        // 停止音频的相关组件
         stopRelaxSound();
 
         isWorkPhase = true;
@@ -440,6 +508,9 @@ public class ReminderService {
     }
 
 
+    /**
+     * 播放休息音频
+     */
     private void playRelaxSound() {
 
         try {
@@ -491,6 +562,9 @@ public class ReminderService {
         }
     }
 
+    /**
+     * 停止播放
+     */
     private void stopRelaxSound() {
 
         if (audioStopTimeline != null) {
@@ -532,12 +606,45 @@ public class ReminderService {
 
 
     /**
-     * 🧪 测试：直接把时间清零（走完整onTick流程）
+     * 测试：直接把时间清零（走完整onTick流程）
      */
     public void forceTimeout() {
 
         Platform.runLater(() -> {
             currentSeconds = 1; // 下一秒触发
         });
+    }
+
+
+    /**
+     * JVM退出时强制写库（兜底）
+     */
+    public void flushOnShutdown() {
+
+        try {
+
+            if(Animation.Status.RUNNING != getTimelineStatus()){
+             return;
+            }
+            String now = TimeUtils.now();
+
+            if (isWorkPhase) {
+
+                if (workStartTime != null) {
+                    logger.info("JVM退出，补写工作记录");
+                    ReminderRecordFacade.onStopWork(workStartTime, now);
+                }
+
+            } else {
+
+                if (relaxStartTime != null) {
+                    logger.info("JVM退出，补写休息记录");
+                    ReminderRecordFacade.onStopRelax(relaxStartTime, now);
+                }
+            }
+
+        } catch (Exception e) {
+            logger.error("退出写库失败", e);
+        }
     }
 }

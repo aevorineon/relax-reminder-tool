@@ -3,8 +3,6 @@ package com.lxwise.reminder.model;
 import javafx.beans.property.SimpleLongProperty;
 import javafx.beans.property.SimpleStringProperty;
 
-import java.time.format.DateTimeFormatter;
-
 /**
  * @author lstar
  * @create 2025-03
@@ -13,7 +11,7 @@ import java.time.format.DateTimeFormatter;
 public class ReminderRecordProperty {
     private String id;
     /**
-     * 类型：提醒/休息/推迟/忽略/停止：WORK / RELAX / POSTPONE / DISMISS / STOP
+     * 类型：工作/休息/推迟/忽略/停止：WORK / RELAX / POSTPONE / DISMISS / STOP
      */
     private final SimpleStringProperty method = new SimpleStringProperty("");
     /**

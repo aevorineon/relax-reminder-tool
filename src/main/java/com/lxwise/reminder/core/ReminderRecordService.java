@@ -8,6 +8,10 @@ import org.slf4j.LoggerFactory;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+/**
+ * 提醒记录服务
+ */
+@SuppressWarnings("unused")
 public class ReminderRecordService {
 
     private static final Logger logger = LoggerFactory.getLogger(ReminderRecordService.class);
@@ -36,11 +40,29 @@ public class ReminderRecordService {
 
             } catch (Exception e) {
 
-                // ❗ 只打日志，不影响主流程
+                // 只打日志，不影响主流程
                 logger.error("写库失败: {}", record, e);
 
             }
 
         });
+    }
+
+
+    public static void shutdownAndAwait() {
+
+        try {
+            EXECUTOR.shutdown(); // 停止接收新任务
+
+            // 最多等待3秒（你可以调）
+            if (!EXECUTOR.awaitTermination(3, java.util.concurrent.TimeUnit.SECONDS)) {
+                EXECUTOR.shutdownNow();
+            }
+
+        } catch (InterruptedException e) {
+
+            EXECUTOR.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
     }
 }

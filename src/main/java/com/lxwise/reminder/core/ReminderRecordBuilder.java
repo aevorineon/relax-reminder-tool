@@ -4,8 +4,17 @@ import cn.hutool.core.util.IdUtil;
 import com.lxwise.reminder.model.ReminderRecordProperty;
 import com.lxwise.reminder.utils.TimeUtils;
 
+/**
+ * 提醒记录构建器
+ */
 public class ReminderRecordBuilder {
 
+    /**
+     * 构建工作提醒记录
+     * @param start
+     * @param end
+     * @return
+     */
     public static ReminderRecordProperty buildWork(String start, String end) {
 
         ReminderRecordProperty r = base("WORK", end);
@@ -18,6 +27,12 @@ public class ReminderRecordBuilder {
         return r;
     }
 
+    /**
+     * 构建休息提醒记录
+     * @param start
+     * @param end
+     * @return
+     */
     public static ReminderRecordProperty buildRelax(String start, String end) {
 
         ReminderRecordProperty r = base("RELAX", end);
@@ -30,9 +45,15 @@ public class ReminderRecordBuilder {
         return r;
     }
 
+    /**
+     * 构建停止工作提醒记录
+     * @param start
+     * @param now
+     * @return
+     */
     public static ReminderRecordProperty buildStopWork(String start, String now) {
 
-        ReminderRecordProperty r = base("STOP", now);
+        ReminderRecordProperty r = base("WORK", now);
 
         r.setReminderStartTime(start);
         r.setReminderEndTime(now);
@@ -42,9 +63,15 @@ public class ReminderRecordBuilder {
         return r;
     }
 
+    /**
+     * 构建停止休息提醒记录
+     * @param start
+     * @param now
+     * @return
+     */
     public static ReminderRecordProperty buildStopRelax(String start, String now) {
 
-        ReminderRecordProperty r = base("STOP", now);
+        ReminderRecordProperty r = base("RELAX", now);
 
         r.setRelaxStartTime(start);
         r.setRelaxEndTime(now);
@@ -55,18 +82,32 @@ public class ReminderRecordBuilder {
     }
 
     /**
-     * 🔥 兜底（你原来的那段if逻辑）
+     * 构建停止提醒记录 兜底
+     * @param now
+     * @return
      */
     public static ReminderRecordProperty buildStopFallback(String now) {
 
         return base("STOP", now);
     }
 
+    /**
+     * 构建简单提醒记录
+     * @param method
+     * @param now
+     * @return
+     */
     public static ReminderRecordProperty buildSimple(String method, String now) {
 
         return base(method, now);
     }
 
+    /**
+     * 构建基础提醒记录
+     * @param method
+     * @param now
+     * @return
+     */
     private static ReminderRecordProperty base(String method, String now) {
 
         ReminderRecordProperty r = new ReminderRecordProperty();

@@ -7,6 +7,7 @@ import com.lxwise.reminder.utils.Resources;
 import com.lxwise.reminder.utils.StateStore;
 import com.zaxxer.hikari.HikariDataSource;
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
@@ -38,8 +39,10 @@ public class ReminderApplication extends Application {
     @Override
     public void start(Stage primaryStage) {
 
+        // 禁止自动退出（否则托盘会死）
+        Platform.setImplicitExit(false);
         Thread.currentThread().setUncaughtExceptionHandler(new DefaultExceptionHandler(primaryStage));
-        // 关键：设置 Atlantafx 主题
+        // 设置 Atlantafx 主题
         Application.setUserAgentStylesheet(
                 new atlantafx.base.theme.PrimerLight().getUserAgentStylesheet()
         );
@@ -58,7 +61,7 @@ public class ReminderApplication extends Application {
         stage.setScene(scene);
 
         stage.getIcons().add(new Image("/images/logo.png"));
-        stage.setTitle("久坐小管家");
+        stage.setTitle("久坐小助手");
         stage.setResizable(false);
 
         // 3. 确保初始状态不是最大化
@@ -67,9 +70,12 @@ public class ReminderApplication extends Application {
         StateStore.hostServices = getHostServices();
 
         stage.setOnCloseRequest(event -> {
-            // 隐藏窗口而不是退出（保持托盘运行）
+
             event.consume();
-            stage.hide();
+            Platform.runLater(() -> {
+                stage.hide();
+            });
+
         });
 
         stage.setOnShown(e -> {
@@ -88,13 +94,23 @@ public class ReminderApplication extends Application {
 
 
 
-//    @Override
-//    public void stop() throws Exception {
-//        logger.info("退出程序,释放资源");
-//        SettingClient.debounce().cancel();
-//        Platform.exit();
-//        System.exit(0);
-//    }
+    public static void exitApp() {
+
+        try {
+            System.out.println("真正退出程序");
+
+            SettingClient.debounce().cancel();
+
+            // 先关闭FX线程
+            Platform.exit();
+
+            // 再杀JVM（触发 shutdownHook）
+            System.exit(0);
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
 
     public static void main(String[] args) {
         launch(args);
