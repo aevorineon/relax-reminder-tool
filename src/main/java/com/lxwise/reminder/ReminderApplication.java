@@ -73,7 +73,9 @@ public class ReminderApplication extends Application {
 
             event.consume();
             Platform.runLater(() -> {
-                stage.hide();
+                if (stage != null && stage.isShowing()) {
+                    stage.hide();
+                }
             });
 
         });
@@ -90,26 +92,6 @@ public class ReminderApplication extends Application {
         });
         stage.show();
         stage.requestFocus();
-    }
-
-
-
-    public static void exitApp() {
-
-        try {
-            System.out.println("真正退出程序");
-
-            SettingClient.debounce().cancel();
-
-            // 先关闭FX线程
-            Platform.exit();
-
-            // 再杀JVM（触发 shutdownHook）
-            System.exit(0);
-
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
     }
 
     public static void main(String[] args) {

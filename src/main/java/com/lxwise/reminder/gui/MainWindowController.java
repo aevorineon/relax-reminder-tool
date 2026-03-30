@@ -256,7 +256,25 @@ public class MainWindowController implements Initializable {
         logger.info("托盘点击退出");
 
         Platform.runLater(() -> {
-            ReminderApplication.exitApp();
+            logger.info("托盘菜单 → 真正退出程序");
+
+            // 停止提醒服务
+            if (reminderService != null) {
+                reminderService.stop();
+            }
+
+            // 移除托盘图标
+            if (trayManager != null) {
+                trayManager.removeTray();
+            }
+            // 关闭线程池
+            SettingClient.debounce().cancel();
+
+            // 先关闭FX线程
+            Platform.exit();
+
+            // 再杀JVM（触发 shutdownHook）
+            System.exit(0);
         });
     }
 
