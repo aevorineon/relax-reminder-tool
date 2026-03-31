@@ -573,8 +573,12 @@ public class ReminderService {
         }
 
         if (mediaPlayer != null) {
-            mediaPlayer.stop();
-            mediaPlayer.dispose();
+            try {
+                mediaPlayer.stop();
+                mediaPlayer.dispose();
+            } catch (Exception e) {
+                logger.error("停止播放音频失败", e);
+            }
             mediaPlayer = null;
         }
     }
