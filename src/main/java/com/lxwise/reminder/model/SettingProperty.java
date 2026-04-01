@@ -1,6 +1,7 @@
 package com.lxwise.reminder.model;
 
 import com.lxwise.reminder.client.SettingClient;
+import com.lxwise.reminder.utils.MessageUtils;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleStringProperty;
@@ -52,6 +53,16 @@ public class SettingProperty {
      * 开机自启设置
      */
     private final SimpleBooleanProperty selfStart = new SimpleBooleanProperty(true);
+
+    /**
+     * 提醒开始时间 HH:mm
+     */
+    private final SimpleStringProperty activeStartTime = new SimpleStringProperty("00:00");
+
+    /**
+     * 提醒结束时间 HH:mm
+     */
+    private final SimpleStringProperty activeEndTime = new SimpleStringProperty("23:59");
 
 
     public String getId() {
@@ -141,6 +152,43 @@ public class SettingProperty {
         return selfStart;
     }
 
+    public String getActiveStartTime() {
+        return activeStartTime.get();
+    }
+
+    public SimpleStringProperty activeStartTimeProperty() {
+        return activeStartTime;
+    }
+
+    public void setActiveStartTime(String activeStartTime ){
+        String old = this.activeStartTime.get();
+
+        this.activeStartTime.set(activeStartTime);
+
+        if (!isValidTimeRange()) {
+            this.activeStartTime.set(old); // 回滚
+            MessageUtils.error("时间格式或范围错误，请检查！");
+        }
+    }
+
+    public String getActiveEndTime() {
+        return activeEndTime.get();
+    }
+
+    public SimpleStringProperty activeEndTimeProperty() {
+        return activeEndTime;
+    }
+
+    public void setActiveEndTime(String activeEndTime ){
+        String old = this.activeEndTime.get();
+
+        this.activeEndTime.set(activeEndTime);
+
+        if (!isValidTimeRange()) {
+            this.activeEndTime.set(old); // 回滚
+            MessageUtils.error("时间格式或范围错误，请检查！");
+        }
+    }
 
     public void addListener() {
         this.reminderInterval.addListener((observable, oldValue, newValue) -> {
@@ -164,5 +212,30 @@ public class SettingProperty {
         this.selfStart.addListener((observable, oldValue, newValue) -> {
             SettingClient.update(this);
         });
+        this.activeStartTime.addListener((observable, oldValue, newValue) -> {
+            SettingClient.update(this);
+        });
+        this.activeEndTime.addListener((observable, oldValue, newValue) -> {
+            SettingClient.update(this);
+        });
+    }
+
+
+
+    /**
+     * 校验时间合法性
+     */
+    public boolean isValidTimeRange() {
+
+        try {
+            java.time.LocalTime start = java.time.LocalTime.parse(getActiveStartTime());
+            java.time.LocalTime end = java.time.LocalTime.parse(getActiveEndTime());
+
+            // 不允许相等（否则全天关闭/死循环）
+            return !start.equals(end);
+
+        } catch (Exception e) {
+            return false;
+        }
     }
 }

@@ -1,5 +1,6 @@
 package com.lxwise.reminder.gui;
 
+import atlantafx.base.controls.MaskTextField;
 import atlantafx.base.theme.Styles;
 import atlantafx.base.theme.Tweaks;
 import cn.hutool.core.util.StrUtil;
@@ -32,13 +33,16 @@ import javafx.stage.Stage;
 import javafx.util.Duration;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.material2.Material2MZ;
+import org.kordamp.ikonli.material2.Material2OutlinedMZ;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.net.URL;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 
@@ -47,6 +51,7 @@ import static com.lxwise.reminder.utils.TimeUtils.*;
 public class MainWindowController implements Initializable {
 
     private static Logger logger = LoggerFactory.getLogger(MainWindowController.class);
+
     // 基础设置UI组件
     //提醒间隔
     @FXML
@@ -86,7 +91,11 @@ public class MainWindowController implements Initializable {
     private Button browseSoundButton;
     @FXML
     private Button restSoundButton;
+    @FXML
+    private MaskTextField startTimeField;
 
+    @FXML
+    private MaskTextField endTimeField;
     // 开机自启
     @FXML
     private CheckBox selfStartCheckBox;
@@ -312,6 +321,83 @@ public class MainWindowController implements Initializable {
         );
 
         selfStartCheckBox.setSelected(config.getSelfStart());
+
+        // 提醒时间
+        var timeFormatter = DateTimeFormatter.ofPattern("HH:mm");
+        startTimeField.setText(config.getActiveStartTime());
+        startTimeField.setLeft(new FontIcon(Material2OutlinedMZ.TIMER));
+        startTimeField.setPrefWidth(120);
+        startTimeField.textProperty().addListener((obs, old, val) -> {
+            if (val != null) {
+                try {
+                    LocalTime.parse(val, timeFormatter);
+                    startTimeField.pseudoClassStateChanged(Styles.STATE_DANGER, false);
+                } catch (DateTimeParseException e) {
+                    startTimeField.pseudoClassStateChanged(Styles.STATE_DANGER, true);
+                }
+            }
+        });
+
+        //失焦保存
+        startTimeField.focusedProperty().addListener((obs, old, focused) -> {
+
+            if (!focused) {
+
+                String val = startTimeField.getText();
+                String oldVal = config.getActiveStartTime();
+
+                try {
+                    LocalTime.parse(val);
+
+                    config.setActiveStartTime(val);
+
+                    if (!val.equals(config.getActiveStartTime())) {
+                        startTimeField.setText(config.getActiveStartTime());
+                    }
+
+                } catch (Exception e) {
+                    MessageUtils.error("时间格式错误");
+                    startTimeField.setText(oldVal);
+                }
+            }
+        });
+
+        endTimeField.setText(config.getActiveEndTime());
+        endTimeField.setLeft(new FontIcon(Material2OutlinedMZ.TIMER));
+        endTimeField.setPrefWidth(120);
+        endTimeField.textProperty().addListener((obs, old, val) -> {
+            if (val != null) {
+                try {
+                    LocalTime.parse(val, timeFormatter);
+                    endTimeField.pseudoClassStateChanged(Styles.STATE_DANGER, false);
+                } catch (DateTimeParseException e) {
+                    endTimeField.pseudoClassStateChanged(Styles.STATE_DANGER, true);
+                }
+            }
+        });
+        //失焦保存
+        endTimeField.focusedProperty().addListener((obs, old, focused) -> {
+
+            if (!focused) {
+
+                String val = endTimeField.getText();
+                String oldVal = config.getActiveEndTime();
+
+                try {
+                    LocalTime.parse(val);
+
+                    config.setActiveEndTime(val);
+
+                    if (!val.equals(config.getActiveEndTime())) {
+                        endTimeField.setText(config.getActiveEndTime());
+                    }
+
+                } catch (Exception e) {
+                    MessageUtils.error("时间格式错误");
+                    endTimeField.setText(oldVal);
+                }
+            }
+        });
     }
 
     /**
@@ -570,6 +656,8 @@ public class MainWindowController implements Initializable {
         browseSoundButton.setDisable(true);
         restSoundButton.setDisable(true);
         selfStartCheckBox.setDisable(true);
+        startTimeField.setDisable(true);
+        endTimeField.setDisable(true);
 
         logger.info("提醒已启动");
     }
@@ -595,7 +683,8 @@ public class MainWindowController implements Initializable {
         browseSoundButton.setDisable(false);
         restSoundButton.setDisable(false);
         selfStartCheckBox.setDisable(false);
-
+        startTimeField.setDisable(false);
+        endTimeField.setDisable(false);
         countdownLabel.setText("未开始");
         trayManager.updateTooltip("未开始", 0, true);
 

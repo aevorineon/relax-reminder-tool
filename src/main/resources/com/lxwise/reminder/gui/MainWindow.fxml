@@ -4,6 +4,7 @@
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
+<?import atlantafx.base.controls.MaskTextField?>
 <BorderPane maxHeight="700" maxWidth="900" minHeight="700" minWidth="900" stylesheets="@../css/style.css"
             xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="com.lxwise.reminder.gui.MainWindowController">
@@ -104,6 +105,32 @@
                                                 styleClass="win11-button" text="浏览"/>
                                         <Button fx:id="restSoundButton" style="-fx-background-color: #d1d8df;"
                                                 styleClass="win11-button" text="恢复默认"/>
+                                    </HBox>
+                                </VBox>
+
+                                <VBox styleClass="setting-card">
+                                    <Label styleClass="section-title" text="提醒时间段"/>
+
+                                    <Label text="支持跨天，如 22:00 - 06:00"
+                                           style="-fx-text-fill: #888; -fx-font-size: 11;"/>
+
+                                    <HBox spacing="14" style="-fx-padding: 8 0 0 110;">
+
+                                        <HBox spacing="4" alignment="CENTER_LEFT">
+                                            <Label minWidth="100" text="开始时间："/>
+                                            <MaskTextField fx:id="startTimeField"
+                                                           mask="29:59"
+                                                           promptText="00:00"
+                                                           prefWidth="120"/>
+                                        </HBox>
+
+                                        <HBox spacing="4" alignment="CENTER_LEFT">
+                                            <Label minWidth="100" text="结束时间："/>
+                                            <MaskTextField fx:id="endTimeField"
+                                                           mask="29:59"
+                                                           promptText="23:59"
+                                                           prefWidth="120"/>
+                                        </HBox>
                                     </HBox>
                                 </VBox>
 

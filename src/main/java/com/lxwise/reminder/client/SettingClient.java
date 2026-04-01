@@ -15,8 +15,8 @@ import java.time.Duration;
  */
 public class SettingClient {
     // 使用 ? 占位符，改为预编译语句
-    private final static String INSERT = "INSERT INTO setting(id, reminderInterval, relaxInterval, relaxTips, hideMode, promptAudio, audioAddress, selfStart) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-    private final static String UPDATE = "UPDATE setting SET reminderInterval=?, relaxInterval=?, relaxTips=?, hideMode=?, promptAudio=?, audioAddress=?, selfStart=? WHERE id='1'";
+    private final static String INSERT = "INSERT INTO setting(id, reminderInterval, relaxInterval, relaxTips, hideMode, promptAudio, audioAddress, selfStart,activeStartTime,activeEndTime) VALUES (?, ?, ?, ?, ?, ?, ?, ?,?,?)";
+    private final static String UPDATE = "UPDATE setting SET reminderInterval=?, relaxInterval=?, relaxTips=?, hideMode=?, promptAudio=?, audioAddress=?, selfStart=?, activeStartTime=?, activeEndTime=? WHERE id='1'";
     private final static Logger logger = LoggerFactory.getLogger(SettingClient.class);
     private final static Debounce DEBOUNCE = new Debounce(Duration.ofMillis(100));
     private static SettingProperty INSTANCE = null;
@@ -34,7 +34,9 @@ public class SettingClient {
                     property.getHideMode(),
                     property.getPromptAudio(),
                     property.getAudioAddress(),
-                    property.getSelfStart()
+                    property.getSelfStart(),
+                    property.getActiveStartTime(),
+                    property.getActiveEndTime()
             );
         }
         INSTANCE = property;
@@ -60,7 +62,9 @@ public class SettingClient {
                     property.getHideMode(),
                     property.getPromptAudio(),
                     property.getAudioAddress(),
-                    property.getSelfStart()
+                    property.getSelfStart(),
+                    property.getActiveStartTime(),
+                    property.getActiveEndTime()
             );
             logger.info("更新配置:{}", property);
         });

@@ -67,6 +67,8 @@ public class ReminderService {
     // 休息开始时间
     private String relaxStartTime;
 
+    private volatile boolean audioStopped = false;
+
     /**
      * 构造函数
      *
@@ -74,7 +76,8 @@ public class ReminderService {
      */
     public ReminderService(SettingProperty config) {
         this.config = config;
-
+        //  初始化Facade配置
+        ReminderRecordFacade.init(config);
         // 初始化工作阶段
         resetWorkPhase();
 
@@ -269,10 +272,18 @@ public class ReminderService {
                 relaxStartTime = now;
 
                 //显示提醒窗口
-                showBreakReminder();
-                isWorkPhase = false;
-
-                notifyPhase();
+                // 控制弹窗
+                if (isInActiveTime()) {
+                    showBreakReminder();
+                    isWorkPhase = false;
+                    notifyPhase();
+                } else {
+                    logger.info("非活动时间段，自动跳过休息");
+                    // 非时间段：直接进入下一轮工作
+                    workStartTime = now;
+                    currentSeconds = config.getReminderInterval() * 60;
+                    notifyTick();
+                }
 
                 return;
             } else {
@@ -319,7 +330,10 @@ public class ReminderService {
      * 显示休息提醒窗口
      */
     private void showBreakReminder() {
-
+        if (!isInActiveTime()) {
+            logger.info("非提醒时间段，跳过弹窗");
+            return;
+        }
         Platform.runLater(() -> {
 
             closeReminder();
@@ -363,11 +377,8 @@ public class ReminderService {
 
             currentReminder = null;
 
-            if (mediaPlayer != null) {
-                mediaPlayer.stop();
-                mediaPlayer.dispose();
-            }
         }
+        stopRelaxSound();
     }
 
     /**
@@ -512,7 +523,7 @@ public class ReminderService {
      * 播放休息音频
      */
     private void playRelaxSound() {
-
+        audioStopped = false; // 重置状态
         try {
 
             String audioUri = getSoundUri();
@@ -567,20 +578,35 @@ public class ReminderService {
      */
     private void stopRelaxSound() {
 
-        if (audioStopTimeline != null) {
-            audioStopTimeline.stop();
-            audioStopTimeline = null;
-        }
+        Platform.runLater(() -> {
 
-        if (mediaPlayer != null) {
-            try {
-                mediaPlayer.stop();
-                mediaPlayer.dispose();
-            } catch (Exception e) {
-                logger.error("停止播放音频失败", e);
+            if (audioStopped) {
+                return;
             }
-            mediaPlayer = null;
-        }
+
+            audioStopped = true;
+
+            if (audioStopTimeline != null) {
+                audioStopTimeline.stop();
+                audioStopTimeline = null;
+            }
+
+            if (mediaPlayer != null) {
+                try {
+                    mediaPlayer.stop();
+                } catch (Exception e) {
+                    logger.warn("mediaPlayer.stop异常（忽略）", e);
+                }
+
+                try {
+                    mediaPlayer.dispose();
+                } catch (Exception e) {
+                    logger.warn("mediaPlayer.dispose异常（忽略）", e);
+                }
+
+                mediaPlayer = null;
+            }
+        });
     }
 
     /**
@@ -649,6 +675,30 @@ public class ReminderService {
 
         } catch (Exception e) {
             logger.error("退出写库失败", e);
+        }
+    }
+
+
+    private boolean isInActiveTime() {
+
+        try {
+
+            java.time.LocalTime now = java.time.LocalTime.now();
+
+            java.time.LocalTime start =
+                    java.time.LocalTime.parse(config.getActiveStartTime());
+
+            java.time.LocalTime end =
+                    java.time.LocalTime.parse(config.getActiveEndTime());
+
+            if (start.isBefore(end)) {
+                return !now.isBefore(start) && !now.isAfter(end);
+            } else {
+                return !now.isBefore(start) || !now.isAfter(end);
+            }
+
+        } catch (Exception e) {
+            return true;
         }
     }
 }
