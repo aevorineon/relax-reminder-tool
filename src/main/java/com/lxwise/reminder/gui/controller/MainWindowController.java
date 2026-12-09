@@ -55,7 +55,7 @@ public final class MainWindowController {
     private final Map<String, Long> pending = new LinkedHashMap<>();
     private long restStart;
     private boolean previewing;
-    private javax.sound.sampled.Clip sound;
+    private final SoundPlayer sound = new SoundPlayer();
     private TrayManager tray;
 
     private String setting(String k, String d) {
@@ -94,6 +94,10 @@ public final class MainWindowController {
                                 "reminder.db"));
         store.recover();
         stage = s;
+        s.getIcons()
+                .add(
+                        new javafx.scene.image.Image(
+                                getClass().getResource("/icons/app-128.png").toExternalForm()));
         reset();
         javafx.fxml.FXMLLoader loader =
                 new javafx.fxml.FXMLLoader(
@@ -109,7 +113,7 @@ public final class MainWindowController {
         javafx.scene.image.ImageView logo =
                 new javafx.scene.image.ImageView(
                         new javafx.scene.image.Image(
-                                getClass().getResource("/images/logo.png").toExternalForm()));
+                                getClass().getResource("/icons/app-64.png").toExternalForm()));
         logo.setFitWidth(34);
         logo.setFitHeight(34);
         brand.setGraphic(logo);
@@ -290,7 +294,7 @@ public final class MainWindowController {
     }
 
     private void reset() {
-        sit = num("sitMinutes", 45) * 60.0;
+        sit = num("sitMinutes", 30) * 60.0;
         water = num("waterMinutes", 60) * 60.0;
         last = System.nanoTime();
     }
@@ -331,7 +335,7 @@ public final class MainWindowController {
         if (!due.isEmpty()) notifyTypes(due);
         if (page.equals("今日概览") && clock != null) {
             clock.setText(format(sit));
-            progress.setLength(-360 * Math.max(0, sit / (num("sitMinutes", 45) * 60.0)));
+            progress.setLength(-360 * Math.max(0, sit / (num("sitMinutes", 30) * 60.0)));
             waterClock.setText(
                     "下次提醒 "
                             + LocalTime.now()
@@ -363,43 +367,12 @@ public final class MainWindowController {
                         mode,
                         root.getStyleClass().contains("dark"),
                         types,
-                        num("cup", 200),
+                        num("cup", 150),
                         num("restMinutes", 3),
                         previewing,
                         this::finish);
         if (yes("sound") && !Boolean.getBoolean("relax.test"))
-            Thread.startVirtualThread(() -> {
-                try (var stream =
-                        javax.sound.sampled.AudioSystem.getAudioInputStream(
-                                getClass().getResource("/chime.wav"))) {
-                    sound = javax.sound.sampled.AudioSystem.getClip();
-                    sound.open(stream);
-                    if (sound.isControlSupported(
-                            javax.sound.sampled.FloatControl.Type.MASTER_GAIN)) {
-                        var gain =
-                                (javax.sound.sampled.FloatControl)
-                                        sound.getControl(
-                                                javax.sound.sampled.FloatControl.Type.MASTER_GAIN);
-                        gain.setValue(
-                                Math.max(
-                                        gain.getMinimum(),
-                                        (float)
-                                                (20
-                                                        * Math.log10(
-                                                                Math.max(
-                                                                        .001,
-                                                                        num("volume", 50)
-                                                                                / 100.0)))));
-                    }
-                    sound.addLineListener(e -> {
-                        if (e.getType() == javax.sound.sampled.LineEvent.Type.STOP)
-                            e.getLine().close();
-                    });
-                    sound.start();
-                } catch (Exception e) {
-                    System.err.println("Sound unavailable: " + e.getMessage());
-                }
-            });
+            sound.play(setting("soundChoice", "晨光钢琴"), setting("soundFile", ""), num("volume", 40));
     }
 
     /** 用户处理提醒后落库并重置对应通道；预览不写库，也不丢失未保存的设置。 */
@@ -410,9 +383,9 @@ public final class MainWindowController {
             store.finish(
                     id,
                     result,
-                    result.equals("已完成") && type.equals("喝水补给") ? num("cup", 200) : 0,
+                    result.equals("已完成") && type.equals("喝水补给") ? num("cup", 150) : 0,
                     result.equals("已完成") && type.equals("起身活动") ? seconds : 0);
-            if (type.equals("起身活动")) sit = result.equals("已延后") ? 300 : num("sitMinutes", 45) * 60;
+            if (type.equals("起身活动")) sit = result.equals("已延后") ? 300 : num("sitMinutes", 30) * 60;
             else water = result.equals("已延后") ? 300 : num("waterMinutes", 60) * 60;
         });
         pending.clear();
@@ -420,6 +393,7 @@ public final class MainWindowController {
         Stage old = reminder;
         reminder = null;
         if (old != null) old.close();
+        sound.close();
         if (!wasPreview) render();
     }
 
@@ -473,10 +447,7 @@ public final class MainWindowController {
     public void stop() throws Exception {
         if (ticker != null) ticker.stop();
         if (reminder != null) finish("中断");
-        if (sound != null) {
-            sound.stop();
-            sound.close();
-        }
+        sound.close();
         if (tray != null) tray.close();
         if (store != null) store.close();
         if (lock != null && lock.isValid()) lock.release();

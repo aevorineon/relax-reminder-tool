@@ -20,6 +20,7 @@ public final class UiFactory {
     public static Button button(String t, Runnable r) {
         Button b = new Button(t);
         b.setOnAction(e -> r.run());
+        MotionUtils.hover(b, 1.012, 0);
         if (t.equals("现在休息") || t.equals("记录一杯水") || t.equals("保存设置") || t.startsWith("完成"))
             b.getStyleClass().add("primary");
         return b;

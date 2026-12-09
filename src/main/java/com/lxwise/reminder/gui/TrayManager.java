@@ -55,7 +55,7 @@ public final class TrayManager implements AutoCloseable {
                 icon =
                         new TrayIcon(
                                 Toolkit.getDefaultToolkit()
-                                        .createImage(getClass().getResource("/images/logo.png")));
+                                        .createImage(getClass().getResource("/icons/app-32.png")));
                 icon.setImageAutoSize(true);
                 icon.addActionListener(e -> Platform.runLater(settings));
                 icon.addMouseListener(

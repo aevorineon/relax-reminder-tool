@@ -85,6 +85,9 @@ class UiTest {
             ReminderApplication app = new ReminderApplication();
             Stage stage = new Stage();
             try {
+                Thread.currentThread()
+                        .setUncaughtExceptionHandler(
+                                (thread, error) -> failure.compareAndSet(null, error));
                 System.setProperty("relax.test", "true");
                 Platform.setImplicitExit(false);
                 app.start(stage);
@@ -171,6 +174,66 @@ class UiTest {
                         assertEquals(javafx.stage.StageStyle.TRANSPARENT, popup.getStyle());
                         assertTrue(popup.getTitle().contains(m));
                         snapshot(popup, prefix + "-" + m);
+                        Node reminderCard = popup.getScene().getRoot().lookup(".reminder-card");
+                        if (m.equals("全屏提醒")) {
+                            var primary = javafx.stage.Screen.getPrimary().getBounds();
+                            var actual =
+                                    reminderCard.localToScreen(reminderCard.getBoundsInLocal());
+                            assertEquals(
+                                    primary.getMinX() + primary.getWidth() / 2,
+                                    (actual.getMinX() + actual.getMaxX()) / 2,
+                                    1);
+                            assertEquals(
+                                    primary.getMinY() + primary.getHeight() / 2,
+                                    (actual.getMinY() + actual.getMaxY()) / 2,
+                                    1);
+                        } else {
+                            double originX = popup.getX(), originY = popup.getY();
+                            javafx.event.Event.fireEvent(
+                                    reminderCard,
+                                    new javafx.scene.input.MouseEvent(
+                                            javafx.scene.input.MouseEvent.MOUSE_PRESSED,
+                                            0,
+                                            0,
+                                            originX + 10,
+                                            originY + 10,
+                                            javafx.scene.input.MouseButton.PRIMARY,
+                                            1,
+                                            false,
+                                            false,
+                                            false,
+                                            false,
+                                            true,
+                                            false,
+                                            false,
+                                            false,
+                                            false,
+                                            true,
+                                            null));
+                            javafx.event.Event.fireEvent(
+                                    reminderCard,
+                                    new javafx.scene.input.MouseEvent(
+                                            javafx.scene.input.MouseEvent.MOUSE_DRAGGED,
+                                            0,
+                                            0,
+                                            originX + 50,
+                                            originY + 35,
+                                            javafx.scene.input.MouseButton.PRIMARY,
+                                            1,
+                                            false,
+                                            false,
+                                            false,
+                                            false,
+                                            true,
+                                            false,
+                                            false,
+                                            false,
+                                            false,
+                                            true,
+                                            null));
+                            assertEquals(originX + 40, popup.getX(), 1);
+                            assertEquals(originY + 25, popup.getY(), 1);
+                        }
                         Button finish =
                                 (Button)
                                         popup.getScene().getRoot().lookupAll(".button").stream()

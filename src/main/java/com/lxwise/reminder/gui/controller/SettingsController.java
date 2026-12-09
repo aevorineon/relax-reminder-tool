@@ -15,6 +15,7 @@ import java.util.*;
 /** 基础与高级设置页面，保存前验证，预览读取当前选择但不写入设置。 */
 public final class SettingsController {
     private final Store store;
+    private final SoundPlayer sounds = new SoundPlayer();
     private final Map<String, Control> fields;
     private final Runnable onSaved, preview;
     private final java.util.function.Consumer<String> notify;
@@ -46,6 +47,14 @@ public final class SettingsController {
             CheckBox b = new CheckBox();
             b.setSelected(Boolean.parseBoolean(setting(key, fallback)));
             c = b;
+        } else if (type.equals("slider")) {
+            Slider slider = new Slider(0, 100, Integer.parseInt(setting(key, fallback)));
+            slider.setPrefWidth(160);
+            slider.setBlockIncrement(5);
+            slider.setMajorTickUnit(25);
+            slider.setShowTickMarks(true);
+            slider.setShowTickLabels(true);
+            c = slider;
         } else if (type.contains("|")) {
             ComboBox<String> b =
                     new ComboBox<>(FXCollections.observableArrayList(type.split("\\|")));
@@ -65,7 +74,7 @@ public final class SettingsController {
                     case "sitMinutes" -> "每轮专注时长";
                     case "restMinutes" -> "给身体留一点空隙";
                     case "waterMinutes" -> "按自己的节奏设置";
-                    case "goal" -> "根据个人需要自行调整";
+                    case "goal" -> "办公约 8 小时的初始目标，不代表全天需求";
                     case "cup" -> "记录饮水时的默认容量";
                     case "start" -> "只在工作时间内提醒你";
                     case "end" -> "支持跨夜的工作时间";
@@ -93,12 +102,12 @@ public final class SettingsController {
         b.getStyleClass().add("settings-card");
         c.getStyleClass().add("settings-card");
         field(a, "开启久坐提醒", "sitEnabled", "bool", "true");
-        field(a, "提醒间隔 / 分钟", "sitMinutes", "int", "45");
+        field(a, "提醒间隔 / 分钟", "sitMinutes", "int", "30");
         field(a, "休息时长 / 分钟", "restMinutes", "int", "3");
         field(b, "开启喝水提醒", "waterEnabled", "bool", "true");
         field(b, "提醒间隔 / 分钟", "waterMinutes", "int", "60");
-        field(b, "每日饮水目标 / ml", "goal", "int", "2000");
-        field(b, "每杯容量 / ml", "cup", "int", "200");
+        field(b, "办公饮水目标 / ml", "goal", "int", "1200");
+        field(b, "每杯容量 / ml", "cup", "int", "150");
         TextField start = new TextField(setting("start", "09:00")),
                 end = new TextField(setting("end", "18:00"));
         start.setPrefWidth(108);
@@ -117,7 +126,28 @@ public final class SettingsController {
         timeInputs.setMaxWidth(Region.USE_PREF_SIZE);
         c.getChildren().add(times);
         field(c, "生效日期", "days", "工作日|每天|周末", "工作日");
-        content.getChildren().addAll(row(a, b), c, actions(button("保存设置", this::save)));
+        content.getChildren()
+                .addAll(
+                        row(a, b),
+                        c,
+                        actions(
+                                button(
+                                        "使用办公推荐值",
+                                        () -> {
+                                            for (String k :
+                                                    List.of(
+                                                            "sitMinutes",
+                                                            "restMinutes",
+                                                            "waterMinutes",
+                                                            "goal",
+                                                            "cup"))
+                                                ((TextField) fields.get(k))
+                                                        .setText(
+                                                                com.lxwise.reminder.model
+                                                                        .SettingsDefaults.VALUES
+                                                                        .get(k));
+                                        }),
+                                button("保存设置", this::save)));
         return content;
     }
 
@@ -132,7 +162,62 @@ public final class SettingsController {
         field(a, "合并 5 分钟内提醒", "merge", "bool", "true");
         field(b, "提醒形式", "mode", "轻量弹窗|全屏提醒|仅通知", "轻量弹窗");
         field(b, "提示音", "sound", "bool", "true");
-        field(b, "音量 0—100", "volume", "int", "50");
+        field(b, "音量", "volume", "slider", "40");
+        field(b, "提示音曲目", "soundChoice", "晨光钢琴|森林木琴|水滴和弦|本地文件", "晨光钢琴");
+        TextField path = new TextField(setting("soundFile", ""));
+        path.setPromptText("WAV / AIFF / AU，最多 30 秒");
+        path.setPrefWidth(290);
+        fields.put("soundFile", path);
+        Button choose =
+                button(
+                        "选择文件",
+                        () -> {
+                            javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
+                            chooser.setTitle("选择轻缓的提示音");
+                            chooser.getExtensionFilters()
+                                    .add(
+                                            new javafx.stage.FileChooser.ExtensionFilter(
+                                                    "短音频 (WAV / AIFF / AU)",
+                                                    "*.wav",
+                                                    "*.aif",
+                                                    "*.aiff",
+                                                    "*.au"));
+                            var file = chooser.showOpenDialog(b.getScene().getWindow());
+                            if (file != null)
+                                try {
+                                    SoundPlayer.validate(file.toPath());
+                                    path.setText(file.getAbsolutePath());
+                                    ((ComboBox<String>) fields.get("soundChoice")).setValue("本地文件");
+                                } catch (Exception ex) {
+                                    message(ex.getMessage());
+                                }
+                        });
+        HBox soundFileRow = new HBox(8, path, choose);
+        soundFileRow.getStyleClass().add("sound-file-row");
+        b.getChildren().add(soundFileRow);
+        Button listen =
+                button(
+                        "试听提示音",
+                        () -> {
+                            String choice =
+                                    ((ComboBox<?>) fields.get("soundChoice")).getValue().toString();
+                            try {
+                                if (choice.equals("本地文件"))
+                                    SoundPlayer.validate(java.nio.file.Path.of(path.getText()));
+                                if (!Boolean.getBoolean("relax.test"))
+                                    sounds.play(
+                                            choice,
+                                            path.getText(),
+                                            (int) ((Slider) fields.get("volume")).getValue());
+                            } catch (Exception ex) {
+                                message(ex.getMessage());
+                            }
+                        });
+        b.getChildren().add(listen);
+        b.sceneProperty()
+                .addListener((o, old, scene) -> {
+                    if (scene == null) sounds.close();
+                });
         field(b, "开机启动（Windows）", "startup", "bool", "false");
         content.getChildren()
                 .addAll(row(a, b), actions(button("预览提醒", preview), button("保存设置", this::save)));
@@ -147,9 +232,11 @@ public final class SettingsController {
                 String v =
                         c instanceof CheckBox b
                                 ? "" + b.isSelected()
-                                : c instanceof ComboBox<?> b
-                                        ? b.getValue().toString()
-                                        : ((TextField) c).getText().trim();
+                                : c instanceof Slider slider
+                                        ? String.valueOf((int) Math.round(slider.getValue()))
+                                        : c instanceof ComboBox<?> b
+                                                ? b.getValue().toString()
+                                                : ((TextField) c).getText().trim();
                 String k = f.getKey();
                 if (List.of("sitMinutes", "restMinutes", "waterMinutes", "goal", "cup", "volume")
                         .contains(k)) {
@@ -160,10 +247,12 @@ public final class SettingsController {
                 if (k.equals("start") || k.equals("end")) LocalTime.parse(v);
                 values.put(k, v);
             }
+            if ("本地文件".equals(values.get("soundChoice")))
+                SoundPlayer.validate(java.nio.file.Path.of(values.get("soundFile")));
             if (values.containsKey("startup")
                     && !values.get("startup").equals(setting("startup", "false")))
                 DesktopSupport.startup(Boolean.parseBoolean(values.get("startup")));
-            values.forEach(store::put);
+            store.putAll(values);
             onSaved.run();
             message("设置已保存");
         } catch (Exception e) {

@@ -31,6 +31,11 @@ public final class Store implements AutoCloseable {
                 while (r.next()) settings.put(r.getString(1), r.getString(2));
             }
         }
+        Map<String, String> missing = new HashMap<>();
+        com.lxwise.reminder.model.SettingsDefaults.VALUES.forEach((k, v) -> {
+            if (!settings.containsKey(k)) missing.put(k, v);
+        });
+        putAll(missing);
         prune(LocalDate.now());
     }
 
@@ -62,6 +67,37 @@ public final class Store implements AutoCloseable {
             settings.put(key, value);
         } catch (SQLException e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    /** 一次提交整页设置，事务成功后才更新内存，避免半页保存。 */
+    public void putAll(Map<String, String> values) {
+        if (values.isEmpty()) return;
+        try {
+            db.setAutoCommit(false);
+            try (var statement =
+                    db.prepareStatement("INSERT OR REPLACE INTO settings VALUES(?,?)")) {
+                for (var entry : values.entrySet()) {
+                    statement.setString(1, entry.getKey());
+                    statement.setString(2, entry.getValue());
+                    statement.addBatch();
+                }
+                statement.executeBatch();
+            }
+            db.commit();
+            settings.putAll(values);
+        } catch (SQLException e) {
+            try {
+                db.rollback();
+            } catch (SQLException ignored) {
+            }
+            throw new IllegalStateException(e);
+        } finally {
+            try {
+                db.setAutoCommit(true);
+            } catch (SQLException e) {
+                throw new IllegalStateException(e);
+            }
         }
     }
 

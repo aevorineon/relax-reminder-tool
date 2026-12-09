@@ -120,6 +120,42 @@ public final class ReminderWindow {
         scene.setFill(javafx.scene.paint.Color.TRANSPARENT);
         stage.setScene(scene);
         if (mode.equals("全屏提醒")) {
+            root.setStyle("-fx-padding:0;-fx-border-width:0;");
+            // 覆盖所有屏幕，但将提示卡片固定在主屏中心，而不是整个虚拟桌面的中心。
+            root.getChildren().clear();
+            root.setPadding(Insets.EMPTY);
+            Pane desktop = new Pane(card);
+            root.getChildren().add(desktop);
+            card.setMaxWidth(640);
+            card.setPrefWidth(640);
+            card.applyCss();
+            double cardHeight = card.prefHeight(640);
+            var local =
+                    com.lxwise.reminder.utils.WindowPlacement.cardBounds(
+                            bounds, Screen.getPrimary().getBounds(), 640, cardHeight);
+            card.resizeRelocate(
+                    local.getMinX(), local.getMinY(), local.getWidth(), local.getHeight());
+            card.setManaged(false);
+        } else {
+            final double[] offset = new double[2];
+            card.addEventFilter(
+                    javafx.scene.input.MouseEvent.MOUSE_PRESSED,
+                    e -> {
+                        if (e.getButton() == javafx.scene.input.MouseButton.PRIMARY) {
+                            offset[0] = e.getScreenX() - stage.getX();
+                            offset[1] = e.getScreenY() - stage.getY();
+                        }
+                    });
+            card.addEventFilter(
+                    javafx.scene.input.MouseEvent.MOUSE_DRAGGED,
+                    e -> {
+                        if (e.isPrimaryButtonDown()) {
+                            stage.setX(e.getScreenX() - offset[0]);
+                            stage.setY(e.getScreenY() - offset[1]);
+                        }
+                    });
+        }
+        if (mode.equals("全屏提醒")) {
             stage.setX(bounds.getMinX());
             stage.setY(bounds.getMinY());
         } else if (mode.equals("仅通知")) {
@@ -138,6 +174,12 @@ public final class ReminderWindow {
             if (e.getCode() == javafx.scene.input.KeyCode.ESCAPE) result.accept("已跳过");
         });
         stage.show();
+        if (mode.equals("全屏提醒")) {
+            stage.setX(bounds.getMinX());
+            stage.setY(bounds.getMinY());
+            stage.setWidth(bounds.getWidth());
+            stage.setHeight(bounds.getHeight());
+        }
 
         ticker.play();
         return stage;

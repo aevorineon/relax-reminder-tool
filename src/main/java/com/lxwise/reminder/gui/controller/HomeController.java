@@ -93,7 +93,7 @@ public final class HomeController {
                         clock,
                         label(
                                 "每 "
-                                        + num("sitMinutes", 45)
+                                        + num("sitMinutes", 30)
                                         + " 分钟 · 休息 "
                                         + num("restMinutes", 3)
                                         + " 分钟",
@@ -109,7 +109,7 @@ public final class HomeController {
                         radius,
                         radius,
                         90,
-                        -360 * Math.max(0, sit / (num("sitMinutes", 45) * 60.0)));
+                        -360 * Math.max(0, sit / (num("sitMinutes", 30) * 60.0)));
         progress.getStyleClass().add("ring-progress");
         // A fixed local coordinate system keeps partial arcs centred as their length changes.
         Pane circle = new Pane(track, progress);
@@ -132,7 +132,7 @@ public final class HomeController {
                                 "本轮已专注 "
                                         + Math.max(
                                                 0,
-                                                num("sitMinutes", 45) - (int) Math.ceil(sit / 60))
+                                                num("sitMinutes", 30) - (int) Math.ceil(sit / 60))
                                         + " 分钟",
                                 "small"));
         restCopy.setAlignment(Pos.CENTER_LEFT);
@@ -146,7 +146,7 @@ public final class HomeController {
         VBox rest = new VBox(20, restTitle, timerRow, new HBox(10, button("现在休息", onRest), later));
         rest.getStyleClass().add("card");
         rest.setMinWidth(0);
-        int amount = drunk(), goal = num("goal", 2000);
+        int amount = drunk(), goal = num("goal", 1200);
         double ratio = Math.min(1, amount / (double) goal);
         waterLabel = label(String.format("%,d", amount), "water-number");
         HBox waterNumber =
@@ -167,8 +167,8 @@ public final class HomeController {
         ComboBox<Integer> cup =
                 new ComboBox<>(
                         FXCollections.observableArrayList(
-                                100, 150, 200, 250, 300, 500, num("cup", 200)));
-        cup.setValue(num("cup", 200));
+                                100, 150, 200, 250, 300, 500, num("cup", 150)));
+        cup.setValue(num("cup", 150));
         cup.setConverter(
                 new javafx.util.StringConverter<Integer>() {
                     public String toString(Integer n) {
