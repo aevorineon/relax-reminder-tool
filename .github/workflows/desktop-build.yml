@@ -14,7 +14,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, ubuntu-24.04, macos-15, macos-15-intel]
+        # ARM 使用当前 GA 系统；Intel 保留 macOS 15，覆盖新旧两代桌面环境。
+        os: [windows-2022, ubuntu-24.04, macos-26, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
