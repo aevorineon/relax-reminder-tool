@@ -148,7 +148,7 @@ CI/Release 共用 `desktop-build.yml`，在 Windows x64、Linux x64、macOS Inte
 
 Windows 使用当前用户的 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，不经过命令行脚本，支持中文、空格和特殊字符路径，并迁移旧版 CMD 启动项。macOS 使用 `~/Library/LaunchAgents/com.relaxreminder.app.plist`，限定图形登录会话，不设置退出后自动重启。Linux 使用 `$XDG_CONFIG_HOME/autostart`，变量为空或不是绝对路径时回退到 `~/.config/autostart`，遵循 Desktop Entry 的双层转义规则。
 
-取消选项会删除本应用的用户级启动项，无需管理员权限。移动应用后重新打开会更新仍存在的启动项；用户在系统中删除的启动项不会自动重建。Windows 任务管理器、macOS 登录项或 Linux 桌面的禁用策略仍由系统管理；设置页显示本应用的注册状态，不能替代系统的运行许可。
+取消选项会删除本应用的用户级启动项，无需管理员权限。移动应用后重新打开会更新仍存在的启动项；用户在系统中删除的启动项不会自动重建，Linux 的 `Hidden=true` 和 GNOME 禁用标记也会保留。Windows 任务管理器、macOS 登录项或 Linux 桌面的禁用策略仍由系统管理；设置页显示本应用的注册状态，不能替代系统的运行许可。
 
 ## 性能设计
 

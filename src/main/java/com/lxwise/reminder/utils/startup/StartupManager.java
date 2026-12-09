@@ -57,6 +57,9 @@ public final class StartupManager {
             Path entry = entryFile();
             if (!Files.isRegularFile(entry)) return false;
             String content = Files.readString(entry);
+            if (system == SystemKind.LINUX && content.lines().map(String::strip).anyMatch(line ->
+                    line.matches("Hidden\\s*=\\s*true") || line.matches("X-GNOME-Autostart-enabled\\s*=\\s*false")))
+                return false;
             return system == SystemKind.MAC ? content.contains(ID)
                     : content.contains("X-RelaxReminder-Managed=true")
                             || content.contains("Exec=") && (content.contains("RelaxReminder2") || content.contains("com.lxwise.reminder.AppLauncher"));
@@ -71,6 +74,10 @@ public final class StartupManager {
 
     /** 启用、修复或关闭登录启动；关闭不要求应用仍位于原来的安装位置。 */
     public void setEnabled(boolean enabled) throws IOException {
+        synchronized (StartupManager.class) { apply(enabled); }
+    }
+
+    private void apply(boolean enabled) throws IOException {
         if (!enabled) {
             if (system == SystemKind.WINDOWS) {
                 registry.remove();
@@ -98,7 +105,10 @@ public final class StartupManager {
 
     /** 应用移动或自动升级后，只更新仍存在的注册项，不恢复用户在系统中删除的启动项。 */
     public void refreshIfEnabled() throws IOException {
-        if (isEnabled() && canEnable()) setEnabled(true);
+        // 与设置页保存互斥，避免后台刷新恰好覆盖用户正在执行的关闭操作。
+        synchronized (StartupManager.class) {
+            if (isEnabled() && canEnable()) apply(true);
+        }
     }
 
     Path entryFile() {

@@ -105,4 +105,20 @@ class StartupManagerTest {
         assertThrows(IllegalArgumentException.class, () -> StartupManager.desktopArgument("/tmp/bad\npath"));
         assertThrows(IllegalArgumentException.class, () -> StartupManager.windowsCommand("C:\\bad\"path"));
     }
+
+    @Test void linuxDesktopDisableFlagsArePreservedDuringPathRefresh() throws Exception {
+        Path executable = launcher("固定应用目录/RelaxReminder2");
+        var startup = new StartupManager(StartupManager.SystemKind.LINUX, directory, Map.of(), executable.toString(), null);
+        startup.setEnabled(true);
+        String original = Files.readString(startup.entryFile());
+        for (String disabled : List.of(original + "Hidden=true\n",
+                original.replace("X-GNOME-Autostart-enabled=true", "X-GNOME-Autostart-enabled=false"))) {
+            Files.writeString(startup.entryFile(), disabled);
+            assertFalse(startup.isEnabled());
+            startup.refreshIfEnabled();
+            assertEquals(disabled, Files.readString(startup.entryFile()));
+        }
+        startup.setEnabled(true); // 只有用户在应用内明确启用时才撤销禁用标记。
+        assertTrue(startup.isEnabled());
+    }
 }

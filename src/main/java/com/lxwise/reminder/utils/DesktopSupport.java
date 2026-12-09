@@ -1,6 +1,6 @@
 package com.lxwise.reminder.utils;
 
-/** 对 UI 暴露统一的桌面能力接口，平台分支集中在 PlatformSupport。 */
+/** 对 UI 暴露统一桌面能力；平台探测与登录启动分别交给独立模块。 */
 public final class DesktopSupport {
     private DesktopSupport() {}
 
