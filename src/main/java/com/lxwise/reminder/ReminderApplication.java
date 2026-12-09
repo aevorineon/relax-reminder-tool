@@ -20,6 +20,10 @@ public final class ReminderApplication extends Application {
                 try {
                     stage.getScene().getRoot().applyCss();
                     stage.getScene().getRoot().layout();
+                    // 构建验证同时走真实包布局，避免只在伪造 JAR 的单元测试中通过版本校验。
+                    com.lxwise.reminder.update.UpdateService.validateStagedVersion(
+                            com.lxwise.reminder.update.UpdateService.installedRoot(),
+                            com.lxwise.reminder.update.AppInfo.version());
                     String receipt = System.getenv("RELAX_SMOKE_RECEIPT");
                     if (receipt != null)
                         java.nio.file.Files.writeString(

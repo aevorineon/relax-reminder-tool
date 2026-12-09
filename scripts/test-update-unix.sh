@@ -11,7 +11,7 @@ cleanup() {
     fi
 }
 trap cleanup EXIT INT TERM
-for scenario in success rollback; do
+for scenario in success rollback wrong-version legacy; do
     parent="$work/$scenario"
     if test "$(uname -s)" = Darwin; then app_name=RelaxReminder2.app; launcher=Contents/MacOS/RelaxReminder2; else app_name=RelaxReminder2; launcher=bin/RelaxReminder2; fi
     target="$parent/$app_name"
@@ -20,13 +20,14 @@ for scenario in success rollback; do
     export RELAX_TEST_RECEIPTS="$parent/receipts"
     export RELAX_TEST_PID="$parent/child-pid"
     export RELAX_TEST_APP_ROOT="$target"
+    if test "$scenario" = wrong-version; then export RELAX_TEST_VERSION=2.1.0; else export RELAX_TEST_VERSION=2.1.2; fi
     last_pid_file=$RELAX_TEST_PID
     cat > "$target/$launcher" <<'APP'
 #!/bin/sh
-home=$RELAX_TEST_APP_ROOT
-test ! -f "$home/fail" || exit 1
+app_root=$RELAX_TEST_APP_ROOT
+test ! -f "$app_root/fail" || exit 1
 echo $$ > "$RELAX_TEST_PID"
-if test "${1:-}" = --update-token; then printf ready > "$RELAX_TEST_RECEIPTS/ready-$2"; fi
+if test "${1:-}" = --update-token; then printf 'ready:%s' "$RELAX_TEST_VERSION" > "$RELAX_TEST_RECEIPTS/ready-$2"; fi
 exec sleep 60
 APP
     cp "$target/$launcher" "$staged/$launcher"
@@ -37,13 +38,14 @@ APP
     "$target/$launcher" &
     old_pid=$!
     token="fixture-$scenario"
-    /bin/sh "$repo/src/main/resources/updater/install.sh" "$old_pid" "$target" "$staged" "$target/$launcher" "$parent/receipts/ready-$token" "$token" > "$parent/install.log" 2>&1 &
+    if test "$scenario" = legacy; then expected_version=""; else expected_version=2.1.2; fi
+    /bin/sh "$repo/src/main/resources/updater/install.sh" "$old_pid" "$target" "$staged" "$target/$launcher" "$parent/receipts/ready-$token" "$token" "$expected_version" > "$parent/install.log" 2>&1 &
     helper=$!
     sleep 1
     kill "$old_pid"
     wait "$old_pid" 2>/dev/null || true
     wait "$helper" || true
-    if test "$scenario" = success; then
+    if test "$scenario" = success || test "$scenario" = legacy; then
         test "$(cat "$target/marker")" = new
         test -f "$parent/receipts/ready-$token"
     else
