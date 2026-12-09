@@ -79,15 +79,14 @@ class UiTest {
       ReminderApplication app = new ReminderApplication();
       Stage stage = new Stage();
       try {
+        System.setProperty("relax.test", "true");
+        Platform.setImplicitExit(false);
         app.start(stage);
-        ComboBox<String> theme =
-            (ComboBox<String>)
-                stage.getScene().getRoot().lookupAll(".combo-box").stream()
-                    .filter(n -> n instanceof ComboBox<?> c && c.getItems().contains("B · 专注绿洲"))
-                    .findFirst()
-                    .orElseThrow();
+        System.setProperty("relax.test", "true");
+        Button theme = (Button) stage.getScene().getRoot().lookup("#theme-toggle");
         for (String name : new String[] {"A · 清透日常", "B · 专注绿洲"}) {
-          theme.setValue(name);
+          if (!stage.getScene().getRoot().lookup(".app").getStyleClass().contains("dark")
+              == name.startsWith("B")) theme.fire();
           String prefix = name.startsWith("A") ? "theme-a" : "theme-b";
           for (String page : new String[] {"今日概览", "基础设置", "高级设置", "提醒记录", "数据统计"}) {
             find(stage, page).fire();
@@ -107,16 +106,66 @@ class UiTest {
           toggle.fire();
           assertNotEquals(before, toggle.isSelected());
           toggle.fire();
-          ComboBox<?> days =
-              (ComboBox<?>)
-                  stage.getScene().getRoot().lookupAll(".combo-box").stream()
-                      .filter(n -> n instanceof ComboBox<?> c && c.getItems().contains("工作日"))
+          find(stage, "提醒记录").fire();
+          stage.getScene().getRoot().applyCss();
+          DateFilter calendar =
+              (DateFilter)
+                  stage.getScene().getRoot().lookupAll(".button").stream()
+                      .filter(n -> n instanceof DateFilter)
                       .findFirst()
                       .orElseThrow();
-          days.show();
+          calendar.fire();
+          assertTrue(
+              javafx.stage.Window.getWindows().stream()
+                  .anyMatch(w -> w instanceof javafx.stage.Popup));
+          javafx.stage.Popup calendarPopup =
+              (javafx.stage.Popup)
+                  javafx.stage.Window.getWindows().stream()
+                      .filter(w -> w instanceof javafx.stage.Popup)
+                      .findFirst()
+                      .orElseThrow();
+          calendarPopup.getScene().getRoot().applyCss();
+          calendarPopup.getScene().getRoot().layout();
+          javax.imageio.ImageIO.write(
+              javafx.embed.swing.SwingFXUtils.fromFXImage(
+                  calendarPopup.getScene().snapshot(null), null),
+              "png",
+              new java.io.File("target/v2/" + prefix + "-calendar.png"));
+          calendar.setValue(java.time.LocalDate.now());
+          for (var w : new java.util.ArrayList<>(javafx.stage.Window.getWindows()))
+            if (w instanceof javafx.stage.Popup) w.hide();
+          find(stage, "高级设置").fire();
           stage.getScene().getRoot().applyCss();
-          assertTrue(days.isShowing());
-          days.hide();
+          ComboBox<String> mode =
+              (ComboBox<String>)
+                  stage.getScene().getRoot().lookupAll(".combo-box").stream()
+                      .filter(n -> n instanceof ComboBox<?> c && c.getItems().contains("全屏提醒"))
+                      .findFirst()
+                      .orElseThrow();
+          for (String m : new String[] {"轻量弹窗", "全屏提醒", "仅通知"}) {
+            mode.setValue(m);
+            find(stage, "预览提醒").fire();
+            Stage popup =
+                (Stage)
+                    javafx.stage.Window.getWindows().stream()
+                        .filter(
+                            w -> w instanceof Stage other && other != stage && other.isShowing())
+                        .findFirst()
+                        .orElseThrow();
+            assertEquals(javafx.stage.StageStyle.UNDECORATED, popup.getStyle());
+            assertTrue(popup.getTitle().contains(m));
+            snapshot(popup, prefix + "-" + m);
+            Button finish =
+                (Button)
+                    popup.getScene().getRoot().lookupAll(".button").stream()
+                        .filter(n -> n instanceof Button b && b.getStyleClass().contains("primary"))
+                        .findFirst()
+                        .orElseThrow();
+            finish.fire();
+          }
+          assertFalse(stage.isResizable());
+          assertEquals(javafx.stage.StageStyle.UNDECORATED, stage.getStyle());
+          assertTrue(stage.getScene().getRoot().lookupAll(".scroll-pane").isEmpty());
         }
       } catch (Throwable e) {
         failure.set(e);
@@ -132,6 +181,28 @@ class UiTest {
     });
     assertTrue(done.await(45, TimeUnit.SECONDS));
     System.setProperty("user.home", home);
+    if (failure.get() == null && java.awt.SystemTray.isSupported()) {
+      TrayManager tray =
+          new TrayManager(() -> {}, () -> {}, () -> {}, () -> {}, () -> {}, () -> true);
+      tray.init();
+      tray.showMenu(900, 700);
+      java.util.concurrent.atomic.AtomicBoolean built =
+          new java.util.concurrent.atomic.AtomicBoolean();
+      for (int attempt = 0; attempt < 40 && !built.get(); attempt++) {
+        Thread.sleep(100);
+        javax.swing.SwingUtilities.invokeAndWait(() ->
+            built.set(
+                java.util.Arrays.stream(java.awt.Window.getWindows())
+                    .anyMatch(w ->
+                        w instanceof javax.swing.JWindow
+                            && w.isDisplayable()
+                            && w.getWidth() == 180)));
+      }
+      assertTrue(
+          built.get(), "Tray menu must be constructed on EDT and attached to a JavaFX scene");
+      tray.close();
+      javax.swing.SwingUtilities.invokeAndWait(() -> {});
+    }
     Platform.exit();
     if (failure.get() != null) throw new AssertionError(failure.get());
   }

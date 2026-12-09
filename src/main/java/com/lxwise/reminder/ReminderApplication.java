@@ -13,7 +13,6 @@ import javafx.scene.*;
 import javafx.scene.chart.*;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
-import javafx.scene.media.AudioClip;
 import javafx.stage.*;
 import javafx.util.Duration;
 
@@ -38,8 +37,8 @@ public final class ReminderApplication extends Application {
   private final Map<String, Long> pending = new LinkedHashMap<>();
   private long restStart;
   private boolean previewing;
-  private AudioClip sound;
-  private java.awt.TrayIcon tray;
+  private javax.sound.sampled.Clip sound;
+  private TrayManager tray;
 
   private String setting(String k, String d) {
     return store.get(k, d);
@@ -105,30 +104,37 @@ public final class ReminderApplication extends Application {
     }
     Region spacer = new Region();
     VBox.setVgrow(spacer, Priority.ALWAYS);
-    ComboBox<String> theme =
-        new ComboBox<>(FXCollections.observableArrayList("A · 清透日常", "B · 专注绿洲"));
-    theme.setValue(setting("theme", "A · 清透日常"));
-    theme.setOnAction(e -> {
-      store.put("theme", theme.getValue());
+    ThemeSwitch themeToggle = new ThemeSwitch();
+    themeToggle.setOnAction(e -> {
+      store.put("theme", setting("theme", "").startsWith("B") ? "A · 清透日常" : "B · 专注绿洲");
       theme();
       if (page.equals("今日概览")) render();
     });
-    nav.getChildren().addAll(spacer, theme, label("●  本地模式 · 数据留在此设备\n让休息成为工作的节奏", "sidebar-note"));
+    themeToggle.setId("theme-toggle");
+    themeToggle.setAccessibleText("切换浅色或深色主题");
+    themeToggle.getStyleClass().add("theme-toggle");
+    nav.getChildren()
+        .addAll(spacer, themeToggle, label("●  本地模式 · 数据留在此设备\n让休息成为工作的节奏", "sidebar-note"));
     root.setLeft(nav);
-    Scene scene = new Scene(root, 1440, 920);
+    Scene scene =
+        WindowChrome.install(
+            s,
+            root,
+            () -> {
+              if (tray != null && tray.supported()) s.hide();
+              else Platform.exit();
+            },
+            () -> message("久坐小助手 2.0\n久坐与喝水提醒 · 数据仅存本地"));
     scene.getStylesheets().add(getClass().getResource("/v2.css").toExternalForm());
     s.setScene(scene);
     s.setTitle("久坐小助手 2.0");
-    s.setMinWidth(1200);
-    s.setMinHeight(720);
     theme();
     render();
     setupTray();
     s.setOnCloseRequest(e -> {
-      if (tray != null) {
+      if (tray != null && tray.supported()) {
         e.consume();
         s.hide();
-        tray.displayMessage("久坐小助手", "仍在托盘运行，可右键退出", java.awt.TrayIcon.MessageType.INFO);
       }
     });
     s.show();
@@ -139,7 +145,9 @@ public final class ReminderApplication extends Application {
 
   private void theme() {
     root.getStyleClass().remove("dark");
-    if (setting("theme", "").startsWith("B")) root.getStyleClass().add("dark");
+    boolean dark = setting("theme", "").startsWith("B");
+    if (dark) root.getStyleClass().add("dark");
+    if (root.lookup("#theme-toggle") instanceof ThemeSwitch toggle) toggle.setDark(dark);
   }
 
   private Button button(String t, Runnable r) {
@@ -185,9 +193,7 @@ public final class ReminderApplication extends Application {
     });
     content = new VBox(22);
     content.setPadding(new Insets(34, 42, 28, 42));
-    ScrollPane scroll = new ScrollPane(content);
-    scroll.setFitToWidth(true);
-    root.setCenter(scroll);
+    root.setCenter(content);
     Button pause =
         button(
             paused ? "恢复提醒" : "暂停提醒",
@@ -594,7 +600,7 @@ public final class ReminderApplication extends Application {
     ComboBox<String> filter =
         new ComboBox<>(FXCollections.observableArrayList("全部类型", "起身活动", "喝水补给"));
     filter.setValue("全部类型");
-    DatePicker date = new DatePicker();
+    DateFilter date = new DateFilter(() -> root.getStyleClass().contains("dark"));
     TableView<Store.Event> table = new TableView<>();
     String[] titles = {"时间", "类型", "状态", "饮水 ml", "休息秒"};
     for (int i = 0; i < titles.length; i++) {
@@ -614,35 +620,65 @@ public final class ReminderApplication extends Application {
     }
     table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
     table.setPrefHeight(470);
+    table.setFixedCellSize(44);
     table.setPlaceholder(label("还没有提醒记录，完成一次休息或记录一杯水后会显示在这里。", "muted"));
+    final int pageSize = 8;
+    final int[] current = {0};
+    final List<Store.Event>[] filtered = new List[] {List.of()};
+    Label position = label("", "small");
+    Runnable display =
+        () -> {
+          int total = filtered[0].size();
+          current[0] = Math.max(0, Math.min(current[0], Math.max(0, (total - 1) / pageSize)));
+          table.setItems(
+              FXCollections.observableArrayList(
+                  filtered[0].stream()
+                      .skip((long) current[0] * pageSize)
+                      .limit(pageSize)
+                      .toList()));
+          position.setText(
+              "第 "
+                  + (current[0] + 1)
+                  + " / "
+                  + Math.max(1, (total + pageSize - 1) / pageSize)
+                  + " 页 · 共 "
+                  + total
+                  + " 条 · 仅保留最近一个月");
+        };
     Runnable refresh =
-        () ->
-            table.setItems(
-                FXCollections.observableArrayList(
-                    store.events().stream()
-                        .filter(e ->
-                            filter.getValue().equals("全部类型") || e.type().equals(filter.getValue()))
-                        .filter(e ->
-                            date.getValue() == null
-                                || e.time().toLocalDate().equals(date.getValue()))
-                        .toList()));
+        () -> {
+          filtered[0] =
+              store.events().stream()
+                  .filter(
+                      e -> filter.getValue().equals("全部类型") || e.type().equals(filter.getValue()))
+                  .filter(e ->
+                      date.getValue() == null || e.time().toLocalDate().equals(date.getValue()))
+                  .toList();
+          current[0] = 0;
+          display.run();
+        };
     filter.setOnAction(e -> refresh.run());
-    date.setOnAction(e -> refresh.run());
+    date.valueProperty().addListener((o, a, b) -> refresh.run());
     refresh.run();
     content
         .getChildren()
         .addAll(
+            row(filter, date, button("导出 CSV", () -> export(filtered[0]))),
+            table,
             row(
-                filter,
-                date,
+                position,
                 button(
-                    "清除日期",
+                    "上一页",
                     () -> {
-                      date.setValue(null);
-                      refresh.run();
+                      current[0]--;
+                      display.run();
                     }),
-                button("导出 CSV", () -> export(table.getItems()))),
-            table);
+                button(
+                    "下一页",
+                    () -> {
+                      current[0]++;
+                      display.run();
+                    })));
   }
 
   private String rate(List<Store.Event> list) {
@@ -781,6 +817,8 @@ public final class ReminderApplication extends Application {
     long now = System.nanoTime();
     double elapsed = (now - last) / 1e9;
     last = now;
+    store.prune(LocalDate.now());
+    if (tray != null) tray.updateTooltip("距离起身提醒", (int) Math.max(0, sit), paused);
     if (paused || reminder != null) return;
     boolean idle = yes("idle") && DesktopSupport.idleSeconds() >= 300;
     if (idle) {
@@ -833,60 +871,47 @@ public final class ReminderApplication extends Application {
     pending.clear();
     if (!previewing) types.forEach(t -> pending.put(t, store.add(t, "待处理", 0, 0)));
     restStart = System.nanoTime();
-    reminder = new Stage();
-    reminder.setTitle("休息时间到了");
-    VBox box =
-        card(String.join(" + ", types), label("给身体一点喘息的时间", "heading"), new Label("舒展肩膀，让视线离开屏幕。"));
-    Label elapsed = new Label("建议休息 " + num("restMinutes", 3) + " 分钟；可提前结束并记录实际时长。");
-    box.getChildren().add(elapsed);
-    Timeline timer =
-        new Timeline(
-            new KeyFrame(
-                Duration.seconds(1),
-                e ->
-                    elapsed.setText(
-                        "本次已休息 " + (System.nanoTime() - restStart) / 1_000_000_000 + " 秒")));
-    timer.setCycleCount(Animation.INDEFINITE);
-    timer.play();
-    box.getChildren()
-        .add(
-            row(
-                button(
-                    "完成" + (types.contains("喝水补给") ? "（记录 " + num("cup", 200) + " ml）" : ""),
-                    () -> finish("已完成")),
-                button("延后 5 分钟", () -> finish("已延后")),
-                button("跳过", () -> finish("已跳过"))));
-    Scene scene = new Scene(box, 680, 300);
-    scene.getStylesheets().add(getClass().getResource("/v2.css").toExternalForm());
-    box.getStyleClass().add("app");
-    if (setting("theme", "").startsWith("B")) box.getStyleClass().add("dark");
-    reminder.setScene(scene);
-    reminder.setAlwaysOnTop(true);
-    reminder.setOnCloseRequest(e -> {
-      e.consume();
-      finish("已跳过");
-    });
-    reminder.setOnHidden(e -> timer.stop());
-    if (setting("mode", "轻量弹窗").equals("全屏提醒")) reminder.setFullScreen(true);
-    if (!previewing && setting("mode", "").equals("仅通知") && tray != null) {
-      tray.displayMessage(
-          "久坐小助手", String.join("、", types) + "：点击托盘处理", java.awt.TrayIcon.MessageType.INFO);
-    } else reminder.show();
-    if (yes("sound"))
-      try {
-        sound =
-            new AudioClip(
-                getClass()
-                    .getResource("/com/lxwise/reminder/media/defaultSound.mp3")
-                    .toExternalForm());
-        sound.setVolume(num("volume", 50) / 100.0);
-        sound.play();
-      } catch (Exception e) {
-        message("提示音不可用：" + e.getMessage());
-      }
+    String mode = setting("mode", "轻量弹窗");
+    Control modeField = fields.get("mode");
+    if (previewing && modeField instanceof ComboBox<?> c) mode = c.getValue().toString();
+    reminder =
+        ReminderWindow.show(
+            stage,
+            mode,
+            root.getStyleClass().contains("dark"),
+            types,
+            num("cup", 200),
+            num("restMinutes", 3),
+            previewing,
+            this::finish);
+    if (yes("sound") && !Boolean.getBoolean("relax.test"))
+      Thread.startVirtualThread(() -> {
+        try (var stream =
+            javax.sound.sampled.AudioSystem.getAudioInputStream(
+                getClass().getResource("/chime.wav"))) {
+          sound = javax.sound.sampled.AudioSystem.getClip();
+          sound.open(stream);
+          if (sound.isControlSupported(javax.sound.sampled.FloatControl.Type.MASTER_GAIN)) {
+            var gain =
+                (javax.sound.sampled.FloatControl)
+                    sound.getControl(javax.sound.sampled.FloatControl.Type.MASTER_GAIN);
+            gain.setValue(
+                Math.max(
+                    gain.getMinimum(),
+                    (float) (20 * Math.log10(Math.max(.001, num("volume", 50) / 100.0)))));
+          }
+          sound.addLineListener(e -> {
+            if (e.getType() == javax.sound.sampled.LineEvent.Type.STOP) e.getLine().close();
+          });
+          sound.start();
+        } catch (Exception e) {
+          System.err.println("Sound unavailable: " + e.getMessage());
+        }
+      });
   }
 
   private void finish(String result) {
+    boolean wasPreview = previewing;
     int seconds = (int) ((System.nanoTime() - restStart) / 1_000_000_000);
     pending.forEach((type, id) -> {
       store.finish(
@@ -902,7 +927,7 @@ public final class ReminderApplication extends Application {
     Stage old = reminder;
     reminder = null;
     if (old != null) old.close();
-    render();
+    if (!wasPreview) render();
   }
 
   private void message(String text) {
@@ -918,46 +943,42 @@ public final class ReminderApplication extends Application {
   }
 
   private void setupTray() {
-    if (!java.awt.SystemTray.isSupported()) return;
-    try {
-      var image = javax.imageio.ImageIO.read(getClass().getResource("/images/logo.png"));
-      java.awt.PopupMenu menu = new java.awt.PopupMenu();
-      java.awt.MenuItem show = new java.awt.MenuItem("Open"),
-          pause = new java.awt.MenuItem("Pause / Resume"),
-          exit = new java.awt.MenuItem("Exit");
-      show.addActionListener(e ->
-          Platform.runLater(() -> {
-            stage.show();
-            if (reminder != null) reminder.show();
-          }));
-      pause.addActionListener(e ->
-          Platform.runLater(() -> {
-            paused = !paused;
-            render();
-          }));
-      exit.addActionListener(e -> Platform.runLater(Platform::exit));
-      menu.add(show);
-      menu.add(pause);
-      menu.add(exit);
-      tray = new java.awt.TrayIcon(image, "久坐小助手 2.0", menu);
-      tray.setImageAutoSize(true);
-      tray.addActionListener(e ->
-          Platform.runLater(() -> {
-            stage.show();
-            if (reminder != null) reminder.show();
-          }));
-      java.awt.SystemTray.getSystemTray().add(tray);
-      Platform.setImplicitExit(false);
-    } catch (Exception e) {
-      System.err.println("Tray unavailable: " + e.getMessage());
-    }
+    if (Boolean.getBoolean("relax.test")) return;
+    tray =
+        new TrayManager(
+            () -> {
+              paused = false;
+              last = System.nanoTime();
+              render();
+            },
+            () -> {
+              paused = true;
+              render();
+            },
+            () -> {
+              stage.show();
+              stage.toFront();
+              if (reminder != null) reminder.show();
+              else {
+                page = "基础设置";
+                render();
+              }
+            },
+            () -> message("久坐小助手 2.0\n每一次休息，都算数。"),
+            Platform::exit,
+            () -> root.getStyleClass().contains("dark"));
+    tray.init();
+    Platform.setImplicitExit(false);
   }
 
   public void stop() throws Exception {
     if (ticker != null) ticker.stop();
     if (reminder != null) finish("中断");
-    if (sound != null) sound.stop();
-    if (tray != null) java.awt.SystemTray.getSystemTray().remove(tray);
+    if (sound != null) {
+      sound.stop();
+      sound.close();
+    }
+    if (tray != null) tray.close();
     if (store != null) store.close();
     if (lock != null && lock.isValid()) lock.release();
     if (lockChannel != null && lockChannel.isOpen()) lockChannel.close();

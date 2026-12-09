@@ -1,0 +1,152 @@
+package com.lxwise.reminder;
+
+import java.awt.*;
+import java.awt.event.*;
+import java.util.function.BooleanSupplier;
+import javafx.application.Platform;
+import javafx.embed.swing.JFXPanel;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.Separator;
+import javafx.scene.layout.VBox;
+import javax.swing.*;
+
+/** Port of 1.0's AWT TrayIcon + Swing JWindow + JFXPanel menu, with EDT ownership. */
+final class TrayManager implements AutoCloseable {
+  private TrayIcon icon;
+  private JWindow menu;
+  private JFXPanel panel;
+  private final Runnable start, pause, settings, about, exit;
+  private final BooleanSupplier dark;
+  private AWTEventListener outside;
+
+  TrayManager(
+      Runnable start,
+      Runnable pause,
+      Runnable settings,
+      Runnable about,
+      Runnable exit,
+      BooleanSupplier dark) {
+    this.start = start;
+    this.pause = pause;
+    this.settings = settings;
+    this.about = about;
+    this.exit = exit;
+    this.dark = dark;
+  }
+
+  void init() {
+    if (!SystemTray.isSupported()) return;
+    SwingUtilities.invokeLater(() -> {
+      try {
+        icon =
+            new TrayIcon(
+                Toolkit.getDefaultToolkit()
+                    .createImage(getClass().getResource("/images/logo.png")));
+        icon.setImageAutoSize(true);
+        icon.addActionListener(e -> Platform.runLater(settings));
+        icon.addMouseListener(
+            new MouseAdapter() {
+              public void mouseReleased(MouseEvent e) {
+                if (e.getButton() == MouseEvent.BUTTON3)
+                  showMenu(e.getXOnScreen(), e.getYOnScreen());
+              }
+            });
+        SystemTray.getSystemTray().add(icon);
+      } catch (Exception e) {
+        System.err.println("Tray: " + e.getMessage());
+      }
+    });
+  }
+
+  void showMenu(int x, int y) {
+    SwingUtilities.invokeLater(() -> {
+      if (menu == null) {
+        menu = new JWindow();
+        menu.setAlwaysOnTop(true);
+        menu.setFocusableWindowState(true);
+        panel = new JFXPanel();
+        menu.add(panel);
+        menu.addWindowFocusListener(
+            new WindowAdapter() {
+              public void windowLostFocus(WindowEvent e) {
+                hide();
+              }
+            });
+      }
+      Platform.runLater(() -> {
+        VBox box = new VBox(3);
+        box.getStyleClass().addAll("app", "tray-menu");
+        if (dark.getAsBoolean()) box.getStyleClass().add("dark");
+        String[] names = {"▷  开始", "Ⅱ  暂停", "⚙  设置", "ⓘ  关于", "⏻  退出"};
+        Runnable[] actions = {start, pause, settings, about, exit};
+        for (int i = 0; i < names.length; i++) {
+          if (i == 4) box.getChildren().add(new Separator());
+          final Runnable a = actions[i];
+          Button b = new Button(names[i]);
+          b.setMaxWidth(Double.MAX_VALUE);
+          b.setOnAction(e -> {
+            hide();
+            a.run();
+          });
+          box.getChildren().add(b);
+        }
+        Scene scene = new Scene(box, 180, 252);
+        scene.getStylesheets().add(getClass().getResource("/v2.css").toExternalForm());
+        panel.setScene(scene);
+        SwingUtilities.invokeLater(() -> {
+          menu.setSize(180, 252);
+          Rectangle screen = menu.getGraphicsConfiguration().getBounds();
+          menu.setLocation(
+              Math.max(screen.x, Math.min(x - 170, screen.x + screen.width - 180)),
+              Math.max(screen.y, y - 260));
+          menu.setVisible(true);
+          menu.requestFocus();
+          if (outside == null) {
+            outside =
+                e -> {
+                  if (e instanceof MouseEvent m
+                      && m.getID() == MouseEvent.MOUSE_PRESSED
+                      && menu.isVisible()
+                      && !menu.getBounds().contains(m.getLocationOnScreen())) hide();
+                };
+            Toolkit.getDefaultToolkit().addAWTEventListener(outside, AWTEvent.MOUSE_EVENT_MASK);
+          }
+        });
+      });
+    });
+  }
+
+  private void hide() {
+    SwingUtilities.invokeLater(() -> {
+      if (menu != null) menu.setVisible(false);
+      if (outside != null) {
+        Toolkit.getDefaultToolkit().removeAWTEventListener(outside);
+        outside = null;
+      }
+    });
+  }
+
+  void updateTooltip(String phase, int seconds, boolean paused) {
+    SwingUtilities.invokeLater(() -> {
+      if (icon != null)
+        icon.setToolTip(
+            "久坐小助手 2.0\n"
+                + phase
+                + "\n"
+                + (paused ? "已暂停" : "剩余 %02d:%02d".formatted(seconds / 60, seconds % 60)));
+    });
+  }
+
+  boolean supported() {
+    return SystemTray.isSupported();
+  }
+
+  public void close() {
+    SwingUtilities.invokeLater(() -> {
+      if (icon != null) SystemTray.getSystemTray().remove(icon);
+      hide();
+      if (menu != null) menu.dispose();
+    });
+  }
+}

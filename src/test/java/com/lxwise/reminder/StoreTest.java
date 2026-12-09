@@ -38,6 +38,33 @@ class StoreTest {
   }
 
   @Test
+  void deletesOnlyRecordsOlderThanCalendarMonth() throws Exception {
+    Path file = tmp.resolve("retention.db");
+    try (Store store = new Store(file)) {
+      store.add("water", "手动记录", 200, 0);
+    }
+    java.time.LocalDate today = java.time.LocalDate.now();
+    try (var db = java.sql.DriverManager.getConnection("jdbc:sqlite:" + file);
+        var q =
+            db.prepareStatement(
+                "INSERT INTO events(time,type,status,amount,seconds)"
+                    + " VALUES(?,'water','手动记录',100,0)")) {
+      q.setString(1, today.minusMonths(1).minusDays(1).atTime(23, 59).toString());
+      q.executeUpdate();
+      q.setString(1, today.minusMonths(1).atStartOfDay().toString());
+      q.executeUpdate();
+    }
+    try (Store store = new Store(file)) {
+      assertEquals(2, store.events().size());
+      assertSame(store.events(), store.events());
+      long id = store.add("rest", "待处理", 0, 0);
+      store.events();
+      store.finish(id, "已完成", 0, 42);
+      assertEquals(42, store.events().stream().mapToInt(Store.Event::seconds).sum());
+    }
+  }
+
+  @Test
   void schedule() {
     assertTrue(Schedule.between(LocalTime.of(1, 0), LocalTime.of(22, 0), LocalTime.of(6, 0)));
     assertFalse(Schedule.between(LocalTime.NOON, LocalTime.of(22, 0), LocalTime.of(6, 0)));

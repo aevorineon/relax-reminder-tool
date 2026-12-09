@@ -1,0 +1,72 @@
+package com.lxwise.reminder;
+
+import javafx.geometry.*;
+import javafx.scene.*;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import javafx.stage.*;
+
+final class WindowChrome {
+  private WindowChrome() {}
+
+  static Scene install(Stage stage, BorderPane design, Runnable close, Runnable about) {
+    stage.initStyle(StageStyle.UNDECORATED);
+    stage.setResizable(false);
+    Label title = new Label("久坐小助手  2.0");
+    title.getStyleClass().add("small");
+    Region space = new Region();
+    HBox.setHgrow(space, Priority.ALWAYS);
+    Button menu = new Button("···"), min = new Button("—"), exit = new Button("×");
+    menu.setAccessibleText("应用菜单");
+    min.setAccessibleText("最小化");
+    exit.setAccessibleText("关闭到托盘");
+    ContextMenu options = new ContextMenu();
+    options.getStyleClass().add("app");
+    MenuItem info = new MenuItem("关于久坐小助手"), quit = new MenuItem("退出应用");
+    info.setOnAction(e -> about.run());
+    quit.setOnAction(e -> javafx.application.Platform.exit());
+    options.getItems().addAll(info, quit);
+    menu.setOnAction(e -> {
+      options.getStyleClass().remove("dark");
+      if (design.getStyleClass().contains("dark")) options.getStyleClass().add("dark");
+      options.show(menu, Side.BOTTOM, 0, 0);
+    });
+    min.setOnAction(e -> stage.setIconified(true));
+    exit.setOnAction(e -> close.run());
+    HBox bar = new HBox(8, title, space, menu, min, exit);
+    bar.setAlignment(Pos.CENTER_LEFT);
+    bar.getStyleClass().add("window-bar");
+    exit.getStyleClass().add("window-close");
+    design.setTop(bar);
+    final double[] drag = new double[2];
+    bar.setOnMousePressed(e -> {
+      drag[0] = e.getScreenX() - stage.getX();
+      drag[1] = e.getScreenY() - stage.getY();
+    });
+    bar.setOnMouseDragged(e -> {
+      if (e.getTarget() instanceof Button) return;
+      stage.setX(e.getScreenX() - drag[0]);
+      stage.setY(e.getScreenY() - drag[1]);
+    });
+    design.setMinSize(1440, 960);
+    design.setPrefSize(1440, 960);
+    design.setMaxSize(1440, 960);
+    Group group = new Group(design);
+    StackPane viewport = new StackPane(group);
+    viewport.setStyle("-fx-background-color:#111917");
+    var screen = Screen.getPrimary().getVisualBounds();
+    double scale =
+        Math.min(1, Math.min((screen.getWidth() - 40) / 1440, (screen.getHeight() - 40) / 960));
+    Scene scene = new Scene(viewport, 1440 * scale, 960 * scale);
+    Runnable fit =
+        () -> {
+          double f = Math.min(scene.getWidth() / 1440, scene.getHeight() / 960);
+          design.setScaleX(f);
+          design.setScaleY(f);
+        };
+    scene.widthProperty().addListener((o, a, b) -> fit.run());
+    scene.heightProperty().addListener((o, a, b) -> fit.run());
+    fit.run();
+    return scene;
+  }
+}
