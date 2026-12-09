@@ -53,7 +53,9 @@
                     <icon>${desktop.icon}</icon>
                     <macPackageIdentifier>com.relaxreminder.app</macPackageIdentifier>
                     <addModules>java.base,java.desktop,java.sql,java.logging,java.management,java.scripting,java.net.http,jdk.crypto.ec,jdk.unsupported,jdk.unsupported.desktop</addModules>
-                    <jlinkOptions><arg>--strip-debug --no-header-files --no-man-pages --compress=zip-6</arg></jlinkOptions>
+                    <jlinkOptions>
+                        <arg>--strip-debug</arg><arg>--no-header-files</arg><arg>--no-man-pages</arg><arg>--compress=zip-6</arg>
+                    </jlinkOptions>
                     <options>
                         <arg>-Xms24m</arg><arg>-Xmx160m</arg><arg>-XX:+UseSerialGC</arg>
                         <arg>-XX:+UseCompactObjectHeaders</arg><arg>-Dfile.encoding=UTF-8</arg>

@@ -140,6 +140,8 @@ public final class StartupManager {
     }
 
     static String linuxDesktop(Path executable) {
+        // GLib 在展开 %% 前就检查 Exec 的第一个参数。使用 env 作为固定执行器，
+        // 把实际路径放在参数位置；env 直接 exec 应用，不启动 shell，也不展开 $ 或反引号。
         if (executable.toString().contains("="))
             throw new IllegalArgumentException("Linux 登录启动路径不能包含等号，请移动应用后重试");
         return """
@@ -149,12 +151,13 @@ public final class StartupManager {
                 Name=Relax Reminder
                 Name[zh_CN]=久坐小助手
                 Comment=Break and hydration reminders
-                Exec=%s --autostart
+                Exec=/usr/bin/env -- %s --autostart
+                TryExec=%s
                 Terminal=false
                 StartupNotify=false
                 X-GNOME-Autostart-enabled=true
                 X-RelaxReminder-Managed=true
-                """.formatted(desktopArgument(executable.toString()));
+                """.formatted(desktopArgument(executable.toString()), executable.toString().replace("\\", "\\\\"));
     }
 
     /** Desktop Entry 的字符串解码先于 Exec 引号解码，所以反斜杠需要转义两次。 */
