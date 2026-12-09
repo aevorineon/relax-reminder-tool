@@ -17,6 +17,8 @@ import javafx.scene.media.MediaView;
 import javafx.scene.paint.Color;
 import javafx.stage.*;
 import javafx.util.Duration;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,16 +26,31 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 真人动作版肩颈操（视频版）
+ * <p>
+ * 修复内容：
+ * - 统一使用父类 BaseFullScreenOverlay 的生命周期管理
+ * - 修复 MediaPlayer 内存泄漏：每次切换步骤时正确释放旧资源
+ * - 修复视频加载失败时的容错处理
+ * - 修复 close() 与 onFinished 回调的执行顺序不一致问题
+ * - 修复并发步骤切换的竞态条件
+ * - 根据 Mode 调整动作步骤时长
  */
 public class StretchFullScreenReal extends BaseFullScreenOverlay {
 
+    private static final Logger logger = LoggerFactory.getLogger(StretchFullScreenReal.class);
+
     public enum Mode {
-        FAST, NORMAL, DEEP
+        /** 快速模式：每个动作30秒 */
+        FAST,
+        /** 标准模式：每个动作60秒 */
+        NORMAL,
+        /** 深度模式：每个动作90秒 */
+        DEEP
     }
 
     private final Mode mode;
-    private List<ActionStep> steps = new ArrayList<>();
-    private int currentIndex = 0;
+    private final List<ActionStep> steps = new ArrayList<>();
+    private volatile int currentIndex = 0;
     private int currentSeconds;
     private Label titleLabel;
     private Label descLabel;
@@ -42,14 +59,13 @@ public class StretchFullScreenReal extends BaseFullScreenOverlay {
     private MediaPlayer mediaPlayer;
     private Timeline timeline;
     private int totalDuration;
-    private Runnable onFinished;
-    private AtomicBoolean videoReady = new AtomicBoolean(false);
-    private AtomicBoolean countdownStarted = new AtomicBoolean(false);
 
-    @Override
-    public void setOnFinished(Runnable onFinished) {
-        this.onFinished = onFinished;
-    }
+    /** 标记视频是否就绪（加载完成或加载失败） */
+    private final AtomicBoolean videoReady = new AtomicBoolean(false);
+    /** 标记当前步骤的倒计时是否已启动（防止重复启动） */
+    private final AtomicBoolean countdownStarted = new AtomicBoolean(false);
+    /** 标记整个组件是否已关闭（防止关闭后继续操作） */
+    private final AtomicBoolean closed = new AtomicBoolean(false);
 
     public StretchFullScreenReal(Mode mode) {
         this.mode = mode;
@@ -58,23 +74,35 @@ public class StretchFullScreenReal extends BaseFullScreenOverlay {
 
     @Override
     protected void onBeforeClose() {
+        closed.set(true);
         stopMediaAndTimer();
     }
-
 
     @Override
     public int getDurationSeconds() {
         return totalDuration;
     }
 
+    /**
+     * 根据模式获取每个动作的持续时长
+     */
+    private int getStepDuration() {
+        return switch (mode) {
+            case FAST -> 30;
+            case NORMAL -> 60;
+            case DEEP -> 90;
+        };
+    }
+
     private void initSteps() {
         steps.clear();
-        steps.add(new ActionStep("开合舒胸", "开合舒胸", 60, "/media/stretch/1.mp4"));
-        steps.add(new ActionStep("交臂撑肩", "交臂撑肩", 60, "/media/stretch/2.mp4"));
-        steps.add(new ActionStep("展背舒肩", "展背舒肩", 60, "/media/stretch/3.mp4"));
-        steps.add(new ActionStep("侧转舒展", "侧转舒展", 60, "/media/stretch/4.mp4"));
-        steps.add(new ActionStep("踮脚甩臂", "踮脚甩臂", 60, "/media/stretch/5.mp4"));
-        steps.add(new ActionStep("举臂踮足", "举臂踮足", 60, "/media/stretch/6.mp4"));
+        int duration = getStepDuration();
+        steps.add(new ActionStep("开合舒胸", "开合舒胸", duration, "/media/stretch/1.mp4"));
+        steps.add(new ActionStep("交臂撑肩", "交臂撑肩", duration, "/media/stretch/2.mp4"));
+        steps.add(new ActionStep("展背舒肩", "展背舒肩", duration, "/media/stretch/3.mp4"));
+        steps.add(new ActionStep("侧转舒展", "侧转舒展", duration, "/media/stretch/4.mp4"));
+        steps.add(new ActionStep("踮脚甩臂", "踮脚甩臂", duration, "/media/stretch/5.mp4"));
+        steps.add(new ActionStep("举臂踮足", "举臂踮足", duration, "/media/stretch/6.mp4"));
         totalDuration = steps.stream().mapToInt(s -> s.duration).sum();
     }
 
@@ -82,7 +110,9 @@ public class StretchFullScreenReal extends BaseFullScreenOverlay {
     public void show() {
         if (stage != null && stage.isShowing()) return;
 
-        // 多屏定位逻辑（与原有相同）
+        closed.set(false);
+
+        // 多屏定位逻辑：计算所有屏幕的总边界
         double minX = Double.POSITIVE_INFINITY;
         double minY = Double.POSITIVE_INFINITY;
         double maxX = Double.NEGATIVE_INFINITY;
@@ -96,6 +126,8 @@ public class StretchFullScreenReal extends BaseFullScreenOverlay {
         }
         double width = maxX - minX;
         double height = maxY - minY;
+
+        // 计算主屏幕中心偏移
         Screen primaryScreen = Screen.getPrimary();
         Rectangle2D primaryBounds = primaryScreen.getVisualBounds();
         double primaryCenterX = primaryBounds.getMinX() + primaryBounds.getWidth() / 2;
@@ -113,9 +145,10 @@ public class StretchFullScreenReal extends BaseFullScreenOverlay {
         stage.setWidth(width);
         stage.setHeight(height);
 
-        // UI 构建（与原相同）
+        // UI构建
         StackPane root = new StackPane();
         root.setStyle("-fx-background-color: #bfb19e;");
+
         mediaView = new MediaView();
         mediaView.setFitWidth(900);
         mediaView.setFitHeight(700);
@@ -135,15 +168,13 @@ public class StretchFullScreenReal extends BaseFullScreenOverlay {
         dismissBtn.setStyle(btnStyle);
         dismissBtn.setOnMouseEntered(e -> dismissBtn.setStyle(btnStyle + "-fx-background-color:derive(#a1887f,-10%);"));
         dismissBtn.setOnMouseExited(e -> dismissBtn.setStyle(btnStyle));
-        dismissBtn.setOnAction(e -> {
-            close();
-            if (onFinished != null) onFinished.run();
-        });
+        dismissBtn.setOnAction(e -> close());
 
         VBox box = new VBox(15, mediaView, titleLabel, descLabel, timeLabel, dismissBtn);
         box.setAlignment(Pos.CENTER);
         box.setTranslateX(offsetX);
         box.setTranslateY(offsetY);
+
         StackPane overlay = new StackPane();
         overlay.setPrefSize(800, 800);
         overlay.setTranslateX(offsetX);
@@ -165,8 +196,11 @@ public class StretchFullScreenReal extends BaseFullScreenOverlay {
     }
 
     private void playStep() {
+        // 防止关闭后继续执行
+        if (closed.get()) return;
+
         if (currentIndex >= steps.size()) {
-            if (onFinished != null) onFinished.run();
+            // 所有步骤完成，调用父类的 close()（会触发 onBeforeClose + onHiddenCallback）
             close();
             return;
         }
@@ -191,72 +225,89 @@ public class StretchFullScreenReal extends BaseFullScreenOverlay {
     private void playVideo(String path) {
         try {
             String url = Resources.getResource(path).toExternalForm();
-            if (mediaPlayer != null) {
-                mediaPlayer.stop();
-                mediaPlayer.dispose();
-            }
+
+            // 释放上一个 MediaPlayer（避免内存泄漏）
+            disposeCurrentMedia();
+
             Media media = new Media(url);
             mediaPlayer = new MediaPlayer(media);
             mediaPlayer.setCycleCount(MediaPlayer.INDEFINITE);
             mediaPlayer.setVolume(0);
+
+            // 绑定到 MediaView
             mediaView.setMediaPlayer(mediaPlayer);
 
-            // 视频就绪后开始播放，并启动倒计时
+            // 视频就绪后开始播放并启动倒计时
             mediaPlayer.setOnReady(() -> {
+                if (closed.get()) return;
                 videoReady.set(true);
                 mediaPlayer.play();
-                // 等待一帧渲染后再启动倒计时（可选）
                 Platform.runLater(this::startCountdownIfReady);
             });
 
             // 错误处理：加载失败时仍然启动倒计时（避免卡死）
             mediaPlayer.setOnError(() -> {
+                logger.warn("视频加载失败: {}, error: {}", path,
+                        mediaPlayer.getError() != null ? mediaPlayer.getError().getMessage() : "unknown");
                 videoReady.set(true);
                 Platform.runLater(this::startCountdownIfReady);
             });
 
-            // 如果视频已经处于 PLAYING 状态（极少情况），同样处理
+            // 防止极端情况：媒体已在 PLAYING 状态
             if (mediaPlayer.getStatus() == MediaPlayer.Status.PLAYING) {
                 videoReady.set(true);
                 Platform.runLater(this::startCountdownIfReady);
             }
 
         } catch (Exception e) {
-            e.printStackTrace();
-            // 异常情况下直接启动倒计时
+            logger.error("视频资源加载异常: {}", path, e);
+            // 异常情况下直接启动倒计时，保证流程不中断
             videoReady.set(true);
             Platform.runLater(this::startCountdownIfReady);
         }
     }
 
     /**
-     * 视频就绪后启动倒计时（保证同步）
+     * 视频就绪后启动倒计时（保证同步，防止重复启动）
      */
     private void startCountdownIfReady() {
+        if (closed.get()) return;
         if (countdownStarted.get()) return;
-        if (videoReady.get()) {
-            countdownStarted.set(true);
-            currentSeconds = steps.get(currentIndex).duration;
-            updateTime();
+        if (!videoReady.get()) return;
 
-            if (timeline != null) timeline.stop();
-            timeline = new Timeline(
-                    new KeyFrame(Duration.seconds(1), e -> {
-                        currentSeconds--;
-                        if (currentSeconds <= 0) {
-                            currentIndex++;
-                            playStep();
-                            return;
-                        }
-                        updateTime();
-                    })
-            );
-            timeline.setCycleCount(Animation.INDEFINITE);
-            timeline.play();
+        countdownStarted.set(true);
+
+        // 安全检查索引边界
+        if (currentIndex >= steps.size()) return;
+
+        currentSeconds = steps.get(currentIndex).duration;
+        updateTime();
+
+        // 停止旧的 timeline（安全措施）
+        if (timeline != null) {
+            timeline.stop();
+            timeline = null;
         }
+
+        timeline = new Timeline(
+                new KeyFrame(Duration.seconds(1), e -> {
+                    if (closed.get()) return;
+                    currentSeconds--;
+                    if (currentSeconds <= 0) {
+                        timeline.stop();
+                        currentIndex++;
+                        playStep();
+                        return;
+                    }
+                    updateTime();
+                })
+        );
+        timeline.setCycleCount(Animation.INDEFINITE);
+        timeline.play();
     }
 
     private void fadeText(Label label, String text) {
+        if (label == null) return;
         FadeTransition fadeOut = new FadeTransition(Duration.millis(300), label);
         fadeOut.setToValue(0);
         fadeOut.setOnFinished(e -> {
@@ -269,37 +320,50 @@ public class StretchFullScreenReal extends BaseFullScreenOverlay {
     }
 
     private void updateTime() {
-        timeLabel.setText(currentSeconds + "s");
-    }
-
-    public void close() {
-        stopMediaAndTimer();
-        if (stage != null) {
-            stage.close();
-            stage = null;
+        if (timeLabel != null) {
+            timeLabel.setText(currentSeconds + "s");
         }
     }
 
+    /**
+     * 安全释放当前 MediaPlayer 资源
+     */
+    private void disposeCurrentMedia() {
+        if (mediaPlayer != null) {
+            try {
+                mediaPlayer.stop();
+                mediaPlayer.dispose();
+            } catch (Exception e) {
+                logger.debug("释放 MediaPlayer 时出现异常", e);
+            }
+            mediaPlayer = null;
+        }
+    }
+
+    /**
+     * 停止所有媒体和计时器，释放资源
+     */
     private void stopMediaAndTimer() {
         if (timeline != null) {
             timeline.stop();
             timeline = null;
         }
-        if (mediaPlayer != null) {
-            mediaPlayer.stop();
-            mediaPlayer.dispose();
-            mediaPlayer = null;
+        disposeCurrentMedia();
+        // 清除 MediaView 的引用，帮助 GC 回收
+        if (mediaView != null) {
+            mediaView.setMediaPlayer(null);
         }
         videoReady.set(false);
         countdownStarted.set(false);
     }
 
     static class ActionStep {
-        String title;
-        String desc;
-        int duration;
-        String videoPath;
-        public ActionStep(String title, String desc, int duration, String videoPath) {
+        final String title;
+        final String desc;
+        final int duration;
+        final String videoPath;
+
+        ActionStep(String title, String desc, int duration, String videoPath) {
             this.title = title;
             this.desc = desc;
             this.duration = duration;

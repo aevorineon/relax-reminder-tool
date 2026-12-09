@@ -107,7 +107,7 @@
             <plugin>
                 <groupId>io.github.lxwise</groupId>
                 <artifactId>jfx-maven-plugin</artifactId>
-                <version>1.0.0</version>
+                <version>1.0.1</version>
                 <configuration>
                     <type>app-image</type>
                     <name>relax-reminder-tool</name>

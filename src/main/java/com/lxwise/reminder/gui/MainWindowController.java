@@ -43,7 +43,6 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
-import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 import static com.lxwise.reminder.utils.TimeUtils.*;
@@ -134,6 +133,8 @@ public class MainWindowController implements Initializable {
     private ToggleGroup timeRangeGroup;
     // 懒加载标记
     private boolean statsTabLoaded = false;
+    // 时间段选择器是否已初始化
+    private boolean timeRangeSelectorInitialized = false;
 
     // 配置相关
     private final SettingProperty config = SettingClient.get();
@@ -692,9 +693,12 @@ public class MainWindowController implements Initializable {
 
 
     /**
-     * 初始化时间段选择按钮组（仅当 tab 已加载时才响应）
+     * 初始化时间段选择按钮组（仅初始化一次，避免重复添加监听器）
      */
     private void initTimeRangeSelector() {
+        if (timeRangeSelectorInitialized) return;
+        timeRangeSelectorInitialized = true;
+
         timeRangeGroup = new ToggleGroup();
         todayBtn.setToggleGroup(timeRangeGroup);
         threeDaysBtn.setToggleGroup(timeRangeGroup);
@@ -711,6 +715,7 @@ public class MainWindowController implements Initializable {
 
     /**
      * 加载选定范围的统计数据
+     * 注意：环比数据始终使用完整周数据（本周vs上周），不受时间段筛选器影响
      */
     private void loadStatisticsForSelectedRange() {
 
@@ -724,23 +729,16 @@ public class MainWindowController implements Initializable {
         String startStr = startDate.toString();
         String endStr = endDate.toString();
 
-        // 汇总
+        // 汇总统计（受时间筛选器影响）
         Map<String, Object> summary = ReminderRecordClient.getSummaryStats(startStr, endStr);
 
         updateSummaryCards(summary);
         updatePieChart(summary);
 
-        // 环比
-        int days = (int) ChronoUnit.DAYS.between(startDate, endDate) + 1;
-
-        Map<String, Object> prev = ReminderRecordClient.getSummaryStats(
-                startDate.minusDays(days).toString(),
-                startDate.minusDays(1).toString()
-        );
-
+        // 环比统计（始终使用完整周数据，不受筛选器影响）
         loadComparisonAlwaysWeekly();
 
-        // 趋势
+        // 趋势图（受时间筛选器影响）
         updateWorkTrend(startDate, endDate);
         updatePostponeTrend(startDate, endDate);
     }
@@ -1006,21 +1004,22 @@ public class MainWindowController implements Initializable {
 
     /**
      * 本周 vs 上周 环比（单方法完整实现）
-     * 不受时间筛选影响
+     * 始终使用完整周数据进行对比，不受UI时间筛选器影响
+     * 本周：本周一 ~ 本周日（完整一周）
+     * 上周：上周一 ~ 上周日（完整一周）
      * 保留原 UI 风格（↑ ↓ → + 颜色）
-     * 修复除0 / 数据异常
      */
     private void loadComparisonAlwaysWeekly() {
 
         LocalDate today = LocalDate.now();
 
-        // ===== 本周（周一 ~ 今天）=====
+        // ===== 本周（完整一周：周一 ~ 周日）=====
         LocalDate thisWeekStart = today.with(DayOfWeek.MONDAY);
-        LocalDate thisWeekEnd = today;
+        LocalDate thisWeekEnd = thisWeekStart.plusDays(6);
 
-        // ===== 上周（完整一周）=====
+        // ===== 上周（完整一周：周一 ~ 周日）=====
         LocalDate lastWeekStart = thisWeekStart.minusWeeks(1);
-        LocalDate lastWeekEnd = thisWeekStart.minusDays(1);
+        LocalDate lastWeekEnd = lastWeekStart.plusDays(6);
 
         Map<String, Object> current = ReminderRecordClient.getSummaryStats(
                 thisWeekStart.toString(),
@@ -1032,31 +1031,32 @@ public class MainWindowController implements Initializable {
                 lastWeekEnd.toString()
         );
 
-        // ===== 提醒次数环比 =====
-        long curReminders = toLong(current.get("totalReminders"));
-        long prevReminders = toLong(previous.get("totalReminders"));
+        // ===== 推迟次数环比（修正：使用 totalPostpone 而非 totalReminders）=====
+        long curPostpone = toLong(current.get("totalPostpone"));
+        long prevPostpone = toLong(previous.get("totalPostpone"));
 
-        double reminderChange;
+        double postponeChange;
 
-        if (prevReminders == 0) {
-            reminderChange = (curReminders == 0) ? 0 : 100;
+        if (prevPostpone == 0) {
+            postponeChange = (curPostpone == 0) ? 0 : 100;
         } else {
-            reminderChange = (curReminders - prevReminders) * 100.0 / prevReminders;
+            postponeChange = (curPostpone - prevPostpone) * 100.0 / prevPostpone;
         }
 
-        reminderChangeLabel.setText(String.format("%+.1f%%", reminderChange));
+        reminderChangeLabel.setText(String.format("%+.1f%%", postponeChange));
 
-        if (reminderChange > 0.01) {
+        if (postponeChange > 0.01) {
             reminderTrendIcon.setText("↑");
             reminderTrendIcon.setStyle("-fx-text-fill: #d32f2f;");
-        } else if (reminderChange < -0.01) {
+        } else if (postponeChange < -0.01) {
             reminderTrendIcon.setText("↓");
             reminderTrendIcon.setStyle("-fx-text-fill: #388e3c;");
         } else {
             reminderTrendIcon.setText("→");
             reminderTrendIcon.setStyle("-fx-text-fill: #757575;");
         }
-        // ===== 坐时环比 =====
+
+        // ===== 总坐时环比 =====
         long curSit = toLong(current.get("totalSitSeconds"));
         long prevSit = toLong(previous.get("totalSitSeconds"));
 
