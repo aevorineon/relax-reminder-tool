@@ -1,183 +1,36 @@
-<p align="center">
-  <img src="./doc/logo.png" width="120"/>
-</p>
-<h2 align="center">久坐提醒小助手</h2>
+# 久坐小助手 2.0
 
-<p align="center">
-  一个轻量、高效、优雅的桌面久坐提醒工具
-</p>
-<p align="center">
-  <img src="https://img.shields.io/badge/java-25%2B-orange"/>
-  <img src="https://img.shields.io/badge/javafx-25%2B-blue"/>
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Mac%20%7C%20Linux-green"/>
-</p>
+Java 25 + JavaFX 25 桌面双提醒应用。支持 A 清透日常 / B 专注绿洲两套主题，完全本地运行。
 
+## 运行
 
----
+```powershell
+mvn test
+mvn javafx:run
+```
 
-## 🚀 项目简介
+构建 JAR：`mvn package`。构建自带运行时的 Windows 应用：`mvn package io.github.lxwise:jfx-maven-plugin:1.0.1:package`。输出位于 `target/v2`，与旧版输出隔离。
 
-**久坐提醒小助手** 是一款基于 JavaFX 开发的跨平台桌面应用，
-用于帮助用户减少久坐时间、提升健康状态与工作效率。
+## 功能
 
-在现代办公环境中，长时间坐在电脑前已成为常态。
-本工具通过 **智能提醒 + 动画引导 + 数据统计**，
-帮助你在不打断工作的前提下养成良好的休息习惯。
+- 久坐 / 喝水独立倒计时；暂停、延后、跳过和完成。
+- 提醒间隔、建议休息时间、饮水目标和杯容量；工作时段、工作日/周末、午休免打扰。
+- 5 分钟内临近提醒合并；Windows 全屏暂缓、离开 5 分钟返回重置。
+- 轻量弹窗、全屏、托盘通知；提示音和音量。通知模式需点击托盘处理。
+- 系统托盘常驻，关闭主窗口后继续运行，托盘右键 Exit 退出。
+- Windows 开机启动；启动项指向启用时的 Java 和类路径，移动安装位置后需重新启用。
+- 真实提醒记录、按类型/日期筛选、CSV 导出；本周/上周的起身次数与饮水趋势。
 
----
+## 数据口径
 
-## ⚠️ 久坐的危害
+数据库：`%USERPROFILE%/.relax-reminder/v2/reminder.db`（SQLite）。不会读取或覆盖 1.0 数据，不含演示数据。
 
-长期久坐可能带来以下问题：
+饮水量来自手动记录或完成喝水提醒。活动次数只计算已完成的起身提醒；休息时长按弹窗出现至用户完成的实际经过秒数记录，不冒充设定时长。建议休息时间允许提前结束。
 
-* 🧠 注意力下降、疲劳积累
-* 🦴 颈椎 / 腰椎损伤（程序员高发）
-* ❤️ 心血管风险增加
-* 🩸 血液循环变差
-* ⚖️ 新陈代谢降低
+完成率 = 已完成提醒 / 实际生成的提醒，手动饮水、延后操作不计入分母。跳过、未处理和中断计入分母；合并提醒分别记录两类事件。日均饮水按本周已经过的自然日或上周七天计算，无记录日为零。退出或崩溃未完成的提醒恢复为中断。
 
-👉 即使每小时站起来活动 1~2 分钟，也能显著改善健康状况。
+全屏检测和离开检测当前仅支持 Windows；多屏全屏检测按主屏边界判断。其他系统仍支持基本提醒与本地记录。
 
----
+## 验证
 
-## 🔗项目地址
-
-**Gitee 地址：** [https://gitee.com/lxwise/relax-reminder-tool](https://gitee.com/lxwise/relax-reminder-tool)
-
-**Github 地址：** [https://github.com/lxwise/relax-reminder-tool](https://github.com/lxwise/relax-reminder-tool)
-
-
-
-## :star::star::star:Star
-
-ps: 虽然我知道，大部分人和作者菌一样喜欢白嫖，都是看了直接下载源代码后就潇洒的离开。但我还是想请各位喜欢本项目的小伙伴：**Star**，**Star**，**Star**。只有你们的**Star**本项目才能有更多的人看到，才有更多志同道合的小伙伴一起加入完善本项目。请小伙伴们动动您可爱的小手，给本项目一个**Star**。**同时也欢迎大家提交pr，一起改进项目** 。
-
-
-
-## :dash::dash::dash:下载安装
-
-可以在[github](https://github.com/lxwise/relax-reminder-tool/releases) 或者 [gitee](https://gitee.com/lxwise/relax-reminder-tool/releases)下载`exe`、`msi`、`zip`、` rpm`、 `deb`、 `pkg`、`dmg` 安装包
-
-### 🛠 下载地址
-
-**Github:** https://github.com/lxwise/relax-reminder-tool/releases
-
-### 🛠 安装方式
-
-### ✅ Windows
-
-下载 `relax-reminder-tool.exe`、`relax-reminder-tool.msi`或`压缩包`版本
-
-双击安装或解压后运行
-
-### 🍎 macOS 
-
-下载 `relax-reminder-tool-1.0.1.dmg`，或通过 `jar` 包启动：
-
-### 🐧 Linux
-
-下载 `relax-reminder-tool-1.0.1-1.x86_64.rpm`，或通过 `jar `包启动：
-
-### 💦其他
-
-下载 `relax-reminder-tool.jar` 运行`java -jar relax-reminder-tool.jar`
-
-## ✨ 核心功能
-
-### ⏰ 智能提醒
-
-* 自定义工作 / 休息时间
-* 精准倒计时提醒
-* 系统托盘常驻运行
-
-### 🧘 放松动画
-
-* 内置肩颈放松动画
-* 自动播放，无需操作
-* 更自然的休息体验
-
-### 📊 数据统计
-
-* 记录工作 / 休息时长
-* 支持数据可视化（饼图等）
-* 帮助分析久坐习惯
-
-### 🎯 灵活控制
-
-* 忽略本次休息
-* 延迟提醒（postpone）
-* 手动暂停 / 恢复
-
-### 🔔 提示音
-
-* 支持自定义音频
-* 自动循环播放
-* 可关闭
-
----
-
-### 托盘操作
-
-右键托盘图标：
-
-* ▶ 开始
-* ⏸ 暂停
-* ⚙ 设置
-* ℹ 关于
-* ❌ 退出
-
----
-
-## 🧠 设计理念
-
-> 不打断工作，但保护身体
-
-本工具强调：
-
-* ✅ **轻干扰**（不会频繁弹窗）
-* ✅ **可控性**（用户可忽略/延迟）
-* ✅ **长期习惯养成**
-
----
-
-## 🛠 技术栈
-
-* Java 25
-* JavaFX 25
-* Hutool
-* Ikonli 图标库
-
----
-
-## 🛫️ 起飞
-
-
-| 功能   | 截图                      |
-|------|-------------------------|
-| 基础设置 | ![基础设置](./doc/img1.png) |
-| 高级设置 | ![高级设置](./doc/img2.png) | 
-| 提醒记录 | ![提醒记录](./doc/img3.png) |
-| 数据统计 | ![数据统计](./doc/img4.png) |
-
-
----
-
-## 📌 注意事项
-
-* 本程序所有数据仅存储在本地
-* 不会上传任何用户信息
-* 本程序为离线运行
-
----
-
-## ❤️ 支持
-
-如果你觉得这个项目对你有帮助：
-
-👉 点个 Star ⭐ 支持一下作者！
-
----
-
-## 📄 License
-
-Apache License
+`mvn test` 包含 SQLite 持久化/异常退出恢复、跨夜与午休时段规则、原生 JavaFX 五页面和主题切换测试；UI 测试使用独立临时数据库，不污染个人记录。
