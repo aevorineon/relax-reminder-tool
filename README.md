@@ -36,3 +36,30 @@ powershell -ExecutionPolicy Bypass -File scripts/package-windows.ps1
 测试涵盖 SQLite 持久化、一个月边界清理、缓存失效、时段规则、双主题五页面、按钮状态对比度、自绘日历、三种提醒模式及托盘菜单构建。UI 测试使用独立数据目录。
 
 全屏和离开检测、开机启动当前针对 Windows；跨屏全屏检测仍按主屏边界判断。移动安装位置后，请关闭并重新开启开机启动。
+
+## 本轮界面与结构调整
+
+- 轻量提醒和右下角通知只显示单层圆角卡片；全屏提醒按 1.0 的虚拟桌面坐标覆盖多显示器。
+- 主窗口透明圆角外壳，下拉菜单和应用菜单采用统一圆角；关于窗口复用 1.0 的作者信息、链接、头像、复制操作及显示动画，使用当前主题。
+- 初始状态为“开始提醒”（实心主按钮）；暂停后显示“恢复提醒”（主题色描边），恢复保留当前计时，开始才初始化周期。
+- 记录支持开始日期、结束日期、类型组合搜索，范围两端均包含整天；导出当前搜索的所有结果。
+- 托盘菜单显示期间，在 Windows 使用系统鼠标状态检测菜单外按下事件，弥补 AWT 监听只覆盖本进程的限制；隐藏后停止轮询。
+
+代码按 1.0 的目录习惯拆分：
+
+```text
+com.lxwise.reminder
+├── ReminderApplication / AppLauncher  应用入口
+├── gui/controller                    首页、设置、记录、统计、主窗口控制器
+├── gui/components                    日期、主题开关、图标等组件
+├── gui                               提醒、全屏覆盖、窗口栏、关于、托盘
+├── core                              查询规则、时段与统计口径
+├── db                                SQLite 初始化和缓存
+├── model                             记录模型与日期范围
+└── utils                             通用 UI、消息、系统适配、外部点击规则
+resources/com/lxwise/reminder/gui      主窗口与提醒卡片 FXML
+resources/com/lxwise/reminder/css      主样式与主题变量
+resources/db/migration                数据库初始化 SQL
+```
+
+使用四空格缩进，生命周期、缓存失效、日期闭区间和托盘外部点击等关键逻辑有中文说明。FXML 的引入恢复了 javafx-fxml 依赖，精简运行时同步包含 java.scripting。

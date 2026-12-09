@@ -1,18 +1,4 @@
-/* Explicit semantic colours keep native controls readable in every state. */
-.app {
- -surface:#ffffff; -canvas:#edf2f8; -ink:#203249; -muted:#5d6e83; -line:#e4eaf1;
- -brand:#2464db; -brand-hover:#205bc8; -on-brand:#ffffff; -soft:#edf4ff; -success:#227e67;
- -control:#f4f7fb; -hover:#e8eff8;
- -fx-base:-surface; -fx-background:-canvas; -fx-control-inner-background:-surface;
- -fx-accent:-brand; -fx-focus-color:-brand; -fx-faint-focus-color:transparent;
- -fx-text-base-color:-ink; -fx-text-background-color:-ink; -fx-text-inner-color:-ink;
- -fx-font-family:"Microsoft YaHei"; -fx-font-size:14px; -fx-background-color:-canvas;
-}
-.app.dark {
- -surface:#1a2521; -canvas:#111917; -ink:#e6eee8; -muted:#a3b5a9; -line:#33433b;
- -brand:#b7e779; -brand-hover:#c7ef97; -on-brand:#162115; -soft:#283b2a; -success:#b7e779;
- -control:#15201b; -hover:#2c3e32;
-}
+@import "themes.css";
 .label { -fx-text-fill:-ink; }
 .sidebar { -fx-background-color:-surface; -fx-padding:30 18 24 18; -fx-border-color:transparent -line transparent transparent; -fx-border-width:1; -fx-spacing:8; }
 .brand { -fx-font-size:19px; -fx-font-weight:bold; -fx-padding:0 10 30 10; }
@@ -153,3 +139,28 @@
 .theme-glyph.selected { -fx-background-color:-brand; -fx-text-fill:-on-brand; }
 
 .table-view .table-cell { -fx-padding:12; }
+
+/* 单层提醒卡片：外层只负责透明窗口定位，全屏时才显示整屏遮罩。 */
+.reminder-surface { -fx-background-color:transparent; -fx-border-color:transparent; -fx-padding:0; }
+.reminder-surface.fullscreen-surface { -fx-background-color:rgba(237,242,248,.94); -fx-padding:24; }
+.reminder-surface.fullscreen-surface.dark { -fx-background-color:rgba(12,24,18,.94); }
+.reminder-surface.notification-surface { -fx-padding:0; }
+.combo-box-popup .list-view { -fx-background-radius:12; -fx-border-radius:12; -fx-padding:5; }
+.combo-box-popup .list-cell { -fx-background-color:transparent; -fx-background-radius:7; }
+.combo-box-popup .list-cell:hover,.combo-box-popup .list-cell:filled:selected { -fx-background-color:-soft; -fx-background-radius:7; }
+.context-menu { -fx-background-radius:12; -fx-border-radius:12; -fx-padding:6; }
+.menu-item { -fx-background-radius:7; }
+.button.start-action { -fx-background-color:-brand; -fx-text-fill:-on-brand; -fx-border-color:-brand; }
+.button.start-action:hover { -fx-background-color:-brand-hover; -fx-text-fill:-on-brand; }
+.button.resume-action { -fx-background-color:-soft; -fx-text-fill:-brand; -fx-border-color:-brand; }
+.button.resume-action:hover { -fx-background-color:-hover; -fx-text-fill:-brand; }
+/* 复用 1.0 关于窗口的布局类，颜色交由当前主题管理。 */
+.win11-dialog-card { -fx-background-color:-surface; -fx-background-radius:18; -fx-border-color:-line; -fx-border-radius:18; -fx-padding:24; }
+.win11-dialog-title { -fx-font-size:22px; -fx-font-weight:bold; }
+.win11-dialog-subtitle { -fx-font-size:13px; -fx-text-fill:-muted; }
+.win11-section-box { -fx-background-color:-control; -fx-background-radius:12; -fx-padding:14; }
+.win11-section-title { -fx-font-size:14px; -fx-font-weight:bold; }
+.win11-section-text { -fx-font-size:12px; -fx-text-fill:-muted; }
+.win11-link { -fx-text-fill:-brand; -fx-font-size:12px; }
+.win11-primary-button { -fx-background-color:-brand; -fx-text-fill:-on-brand; }
+.win11-primary-button:hover { -fx-background-color:-brand-hover; -fx-text-fill:-on-brand; }

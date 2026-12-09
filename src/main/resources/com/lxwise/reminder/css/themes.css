@@ -1,0 +1,15 @@
+/* Explicit semantic colours keep native controls readable in every state. */
+.app {
+ -surface:#ffffff; -canvas:#edf2f8; -ink:#203249; -muted:#5d6e83; -line:#e4eaf1;
+ -brand:#2464db; -brand-hover:#205bc8; -on-brand:#ffffff; -soft:#edf4ff; -success:#227e67;
+ -control:#f4f7fb; -hover:#e8eff8;
+ -fx-base:-surface; -fx-background:-canvas; -fx-control-inner-background:-surface;
+ -fx-accent:-brand; -fx-focus-color:-brand; -fx-faint-focus-color:transparent;
+ -fx-text-base-color:-ink; -fx-text-background-color:-ink; -fx-text-inner-color:-ink;
+ -fx-font-family:"Microsoft YaHei"; -fx-font-size:14px; -fx-background-color:-canvas;
+}
+.app.dark {
+ -surface:#1a2521; -canvas:#111917; -ink:#e6eee8; -muted:#a3b5a9; -line:#33433b;
+ -brand:#b7e779; -brand-hover:#c7ef97; -on-brand:#162115; -soft:#283b2a; -success:#b7e779;
+ -control:#15201b; -hover:#2c3e32;
+}

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<!-- 提醒仅有这一层卡片，外部窗口负责定位或全屏遮罩。 -->
+<VBox xmlns:fx="http://javafx.com/fxml/1" spacing="20" styleClass="reminder-card">
+    <Label fx:id="badge" styleClass="badge"/>
+    <Label fx:id="title" styleClass="heading"/>
+    <Label fx:id="copy" styleClass="muted" wrapText="true"/>
+    <Label fx:id="timer" text="00:00" styleClass="timer"/>
+    <HBox spacing="10">
+        <Button fx:id="done" styleClass="button,primary"/>
+        <Button fx:id="later" text="延后 5 分钟"/>
+        <Button fx:id="skip" text="跳过"/>
+    </HBox>
+</VBox>

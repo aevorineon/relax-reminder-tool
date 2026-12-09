@@ -2,8 +2,9 @@ package com.lxwise.reminder;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import java.nio.file.*;
-import java.util.concurrent.*;
+import com.lxwise.reminder.gui.*;
+import com.lxwise.reminder.gui.components.*;
+
 import javafx.application.Platform;
 import javafx.css.PseudoClass;
 import javafx.scene.*;
@@ -11,199 +12,239 @@ import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
+
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.*;
+import java.util.concurrent.*;
+
 class UiTest {
-  static double luminance(Color c) {
-    double[] rgb = {c.getRed(), c.getGreen(), c.getBlue()};
-    for (int i = 0; i < 3; i++)
-      rgb[i] = rgb[i] <= .04045 ? rgb[i] / 12.92 : Math.pow((rgb[i] + .055) / 1.055, 2.4);
-    return .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2];
-  }
-
-  static double contrast(Color a, Color b) {
-    double x = luminance(a), y = luminance(b);
-    return (Math.max(x, y) + .05) / (Math.min(x, y) + .05);
-  }
-
-  static Color background(Node node) {
-    for (Node n = node; n != null; n = n.getParent())
-      if (n instanceof Region r && r.getBackground() != null)
-        for (var fill : r.getBackground().getFills())
-          if (fill.getFill() instanceof Color c && c.getOpacity() > .99) return c;
-    return Color.WHITE;
-  }
-
-  static Button find(Stage stage, String name) {
-    stage.getScene().getRoot().applyCss();
-    stage.getScene().getRoot().layout();
-    return (Button)
-        stage.getScene().getRoot().lookupAll(".button").stream()
-            .filter(n -> n instanceof Button b && b.getText().equals(name))
-            .findFirst()
-            .orElseThrow();
-  }
-
-  static void snapshot(Stage stage, String name) throws Exception {
-    stage.getScene().getRoot().applyCss();
-    stage.getScene().getRoot().layout();
-    javax.imageio.ImageIO.write(
-        javafx.embed.swing.SwingFXUtils.fromFXImage(stage.getScene().snapshot(null), null),
-        "png",
-        new java.io.File("target/v2/" + name + ".png"));
-  }
-
-  static void checkButtons(Stage stage) {
-    Parent root = stage.getScene().getRoot();
-    for (Node n : root.lookupAll(".button"))
-      if (n instanceof Button b && b.isVisible()) {
-        for (String state : new String[] {"hover", "armed", "focused"}) {
-          b.pseudoClassStateChanged(PseudoClass.getPseudoClass(state), true);
-          root.applyCss();
-          double contrast = contrast((Color) b.getTextFill(), background(b));
-          assertTrue(contrast >= 4.5, b.getText() + " " + state + " contrast=" + contrast);
-          b.pseudoClassStateChanged(PseudoClass.getPseudoClass(state), false);
-          root.applyCss();
-        }
-      }
-  }
-
-  @Test
-  void pagesAndControlStatesMatchBothThemes() throws Exception {
-    String home = System.getProperty("user.home");
-    Path tmp = Files.createTempDirectory("relax-ui-");
-    System.setProperty("user.home", tmp.toString());
-    CountDownLatch done = new CountDownLatch(1);
-    var failure = new java.util.concurrent.atomic.AtomicReference<Throwable>();
-    Platform.startup(() -> {
-      ReminderApplication app = new ReminderApplication();
-      Stage stage = new Stage();
-      try {
-        System.setProperty("relax.test", "true");
-        Platform.setImplicitExit(false);
-        app.start(stage);
-        System.setProperty("relax.test", "true");
-        Button theme = (Button) stage.getScene().getRoot().lookup("#theme-toggle");
-        for (String name : new String[] {"A · 清透日常", "B · 专注绿洲"}) {
-          if (!stage.getScene().getRoot().lookup(".app").getStyleClass().contains("dark")
-              == name.startsWith("B")) theme.fire();
-          String prefix = name.startsWith("A") ? "theme-a" : "theme-b";
-          for (String page : new String[] {"今日概览", "基础设置", "高级设置", "提醒记录", "数据统计"}) {
-            find(stage, page).fire();
-            stage.getScene().getRoot().applyCss();
-            stage.getScene().getRoot().layout();
-            checkButtons(stage);
-            snapshot(stage, prefix + "-" + page);
-          }
-          find(stage, "今日概览").fire();
-          find(stage, "记录一杯水").fire();
-          snapshot(stage, prefix);
-          find(stage, "基础设置").fire();
-          stage.getScene().getRoot().applyCss();
-          stage.getScene().getRoot().layout();
-          CheckBox toggle = (CheckBox) stage.getScene().getRoot().lookup(".check-box");
-          boolean before = toggle.isSelected();
-          toggle.fire();
-          assertNotEquals(before, toggle.isSelected());
-          toggle.fire();
-          find(stage, "提醒记录").fire();
-          stage.getScene().getRoot().applyCss();
-          DateFilter calendar =
-              (DateFilter)
-                  stage.getScene().getRoot().lookupAll(".button").stream()
-                      .filter(n -> n instanceof DateFilter)
-                      .findFirst()
-                      .orElseThrow();
-          calendar.fire();
-          assertTrue(
-              javafx.stage.Window.getWindows().stream()
-                  .anyMatch(w -> w instanceof javafx.stage.Popup));
-          javafx.stage.Popup calendarPopup =
-              (javafx.stage.Popup)
-                  javafx.stage.Window.getWindows().stream()
-                      .filter(w -> w instanceof javafx.stage.Popup)
-                      .findFirst()
-                      .orElseThrow();
-          calendarPopup.getScene().getRoot().applyCss();
-          calendarPopup.getScene().getRoot().layout();
-          javax.imageio.ImageIO.write(
-              javafx.embed.swing.SwingFXUtils.fromFXImage(
-                  calendarPopup.getScene().snapshot(null), null),
-              "png",
-              new java.io.File("target/v2/" + prefix + "-calendar.png"));
-          calendar.setValue(java.time.LocalDate.now());
-          for (var w : new java.util.ArrayList<>(javafx.stage.Window.getWindows()))
-            if (w instanceof javafx.stage.Popup) w.hide();
-          find(stage, "高级设置").fire();
-          stage.getScene().getRoot().applyCss();
-          ComboBox<String> mode =
-              (ComboBox<String>)
-                  stage.getScene().getRoot().lookupAll(".combo-box").stream()
-                      .filter(n -> n instanceof ComboBox<?> c && c.getItems().contains("全屏提醒"))
-                      .findFirst()
-                      .orElseThrow();
-          for (String m : new String[] {"轻量弹窗", "全屏提醒", "仅通知"}) {
-            mode.setValue(m);
-            find(stage, "预览提醒").fire();
-            Stage popup =
-                (Stage)
-                    javafx.stage.Window.getWindows().stream()
-                        .filter(
-                            w -> w instanceof Stage other && other != stage && other.isShowing())
-                        .findFirst()
-                        .orElseThrow();
-            assertEquals(javafx.stage.StageStyle.UNDECORATED, popup.getStyle());
-            assertTrue(popup.getTitle().contains(m));
-            snapshot(popup, prefix + "-" + m);
-            Button finish =
-                (Button)
-                    popup.getScene().getRoot().lookupAll(".button").stream()
-                        .filter(n -> n instanceof Button b && b.getStyleClass().contains("primary"))
-                        .findFirst()
-                        .orElseThrow();
-            finish.fire();
-          }
-          assertFalse(stage.isResizable());
-          assertEquals(javafx.stage.StageStyle.UNDECORATED, stage.getStyle());
-          assertTrue(stage.getScene().getRoot().lookupAll(".scroll-pane").isEmpty());
-        }
-      } catch (Throwable e) {
-        failure.set(e);
-      } finally {
-        try {
-          app.stop();
-          stage.hide();
-        } catch (Exception e) {
-          failure.compareAndSet(null, e);
-        }
-        done.countDown();
-      }
-    });
-    assertTrue(done.await(45, TimeUnit.SECONDS));
-    System.setProperty("user.home", home);
-    if (failure.get() == null && java.awt.SystemTray.isSupported()) {
-      TrayManager tray =
-          new TrayManager(() -> {}, () -> {}, () -> {}, () -> {}, () -> {}, () -> true);
-      tray.init();
-      tray.showMenu(900, 700);
-      java.util.concurrent.atomic.AtomicBoolean built =
-          new java.util.concurrent.atomic.AtomicBoolean();
-      for (int attempt = 0; attempt < 40 && !built.get(); attempt++) {
-        Thread.sleep(100);
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-            built.set(
-                java.util.Arrays.stream(java.awt.Window.getWindows())
-                    .anyMatch(w ->
-                        w instanceof javax.swing.JWindow
-                            && w.isDisplayable()
-                            && w.getWidth() == 180)));
-      }
-      assertTrue(
-          built.get(), "Tray menu must be constructed on EDT and attached to a JavaFX scene");
-      tray.close();
-      javax.swing.SwingUtilities.invokeAndWait(() -> {});
+    static double luminance(Color c) {
+        double[] rgb = {c.getRed(), c.getGreen(), c.getBlue()};
+        for (int i = 0; i < 3; i++)
+            rgb[i] = rgb[i] <= .04045 ? rgb[i] / 12.92 : Math.pow((rgb[i] + .055) / 1.055, 2.4);
+        return .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2];
     }
-    Platform.exit();
-    if (failure.get() != null) throw new AssertionError(failure.get());
-  }
+
+    static double contrast(Color a, Color b) {
+        double x = luminance(a), y = luminance(b);
+        return (Math.max(x, y) + .05) / (Math.min(x, y) + .05);
+    }
+
+    static Color background(Node node) {
+        for (Node n = node; n != null; n = n.getParent())
+            if (n instanceof Region r && r.getBackground() != null)
+                for (var fill : r.getBackground().getFills())
+                    if (fill.getFill() instanceof Color c && c.getOpacity() > .99) return c;
+        return Color.WHITE;
+    }
+
+    static Button find(Stage stage, String name) {
+        stage.getScene().getRoot().applyCss();
+        stage.getScene().getRoot().layout();
+        return (Button)
+                stage.getScene().getRoot().lookupAll(".button").stream()
+                        .filter(n -> n instanceof Button b && b.getText().equals(name))
+                        .findFirst()
+                        .orElseThrow();
+    }
+
+    static void snapshot(Stage stage, String name) throws Exception {
+        stage.getScene().getRoot().applyCss();
+        stage.getScene().getRoot().layout();
+        javax.imageio.ImageIO.write(
+                javafx.embed.swing.SwingFXUtils.fromFXImage(stage.getScene().snapshot(null), null),
+                "png",
+                new java.io.File("target/v2/" + name + ".png"));
+    }
+
+    static void checkButtons(Stage stage) {
+        Parent root = stage.getScene().getRoot();
+        for (Node n : root.lookupAll(".button"))
+            if (n instanceof Button b && b.isVisible()) {
+                for (String state : new String[] {"hover", "armed", "focused"}) {
+                    b.pseudoClassStateChanged(PseudoClass.getPseudoClass(state), true);
+                    root.applyCss();
+                    double contrast = contrast((Color) b.getTextFill(), background(b));
+                    assertTrue(
+                            contrast >= 4.5, b.getText() + " " + state + " contrast=" + contrast);
+                    b.pseudoClassStateChanged(PseudoClass.getPseudoClass(state), false);
+                    root.applyCss();
+                }
+            }
+    }
+
+    @Test
+    void pagesAndControlStatesMatchBothThemes() throws Exception {
+        String home = System.getProperty("user.home");
+        Path tmp = Files.createTempDirectory("relax-ui-");
+        System.setProperty("user.home", tmp.toString());
+        CountDownLatch done = new CountDownLatch(1);
+        var failure = new java.util.concurrent.atomic.AtomicReference<Throwable>();
+        Platform.startup(() -> {
+            ReminderApplication app = new ReminderApplication();
+            Stage stage = new Stage();
+            try {
+                System.setProperty("relax.test", "true");
+                Platform.setImplicitExit(false);
+                app.start(stage);
+                System.setProperty("relax.test", "true");
+                assertTrue(find(stage, "开始提醒").getStyleClass().contains("start-action"));
+                find(stage, "开始提醒").fire();
+                find(stage, "暂停提醒").fire();
+                assertTrue(find(stage, "恢复提醒").getStyleClass().contains("resume-action"));
+                find(stage, "恢复提醒").fire();
+                find(stage, "暂停提醒").fire();
+                Button theme = (Button) stage.getScene().getRoot().lookup("#theme-toggle");
+                for (String name : new String[] {"A · 清透日常", "B · 专注绿洲"}) {
+                    if (!stage.getScene().getRoot().lookup(".app").getStyleClass().contains("dark")
+                            == name.startsWith("B")) theme.fire();
+                    String prefix = name.startsWith("A") ? "theme-a" : "theme-b";
+                    for (String page : new String[] {"今日概览", "基础设置", "高级设置", "提醒记录", "数据统计"}) {
+                        find(stage, page).fire();
+                        stage.getScene().getRoot().applyCss();
+                        stage.getScene().getRoot().layout();
+                        checkButtons(stage);
+                        snapshot(stage, prefix + "-" + page);
+                    }
+                    find(stage, "今日概览").fire();
+                    find(stage, "记录一杯水").fire();
+                    snapshot(stage, prefix);
+                    find(stage, "基础设置").fire();
+                    stage.getScene().getRoot().applyCss();
+                    stage.getScene().getRoot().layout();
+                    CheckBox toggle = (CheckBox) stage.getScene().getRoot().lookup(".check-box");
+                    boolean before = toggle.isSelected();
+                    toggle.fire();
+                    assertNotEquals(before, toggle.isSelected());
+                    toggle.fire();
+                    find(stage, "提醒记录").fire();
+                    stage.getScene().getRoot().applyCss();
+                    DateFilter calendar =
+                            (DateFilter)
+                                    stage.getScene().getRoot().lookupAll(".button").stream()
+                                            .filter(n -> n instanceof DateFilter)
+                                            .findFirst()
+                                            .orElseThrow();
+                    calendar.fire();
+                    assertTrue(
+                            javafx.stage.Window.getWindows().stream()
+                                    .anyMatch(w -> w instanceof javafx.stage.Popup));
+                    javafx.stage.Popup calendarPopup =
+                            (javafx.stage.Popup)
+                                    javafx.stage.Window.getWindows().stream()
+                                            .filter(w -> w instanceof javafx.stage.Popup)
+                                            .findFirst()
+                                            .orElseThrow();
+                    calendarPopup.getScene().getRoot().applyCss();
+                    calendarPopup.getScene().getRoot().layout();
+                    javax.imageio.ImageIO.write(
+                            javafx.embed.swing.SwingFXUtils.fromFXImage(
+                                    calendarPopup.getScene().snapshot(null), null),
+                            "png",
+                            new java.io.File("target/v2/" + prefix + "-calendar.png"));
+                    calendar.setValue(java.time.LocalDate.now());
+                    for (var w : new java.util.ArrayList<>(javafx.stage.Window.getWindows()))
+                        if (w instanceof javafx.stage.Popup) w.hide();
+                    find(stage, "高级设置").fire();
+                    stage.getScene().getRoot().applyCss();
+                    ComboBox<String> mode =
+                            (ComboBox<String>)
+                                    stage.getScene().getRoot().lookupAll(".combo-box").stream()
+                                            .filter(n ->
+                                                    n instanceof ComboBox<?> c
+                                                            && c.getItems().contains("全屏提醒"))
+                                            .findFirst()
+                                            .orElseThrow();
+                    for (String m : new String[] {"轻量弹窗", "全屏提醒", "仅通知"}) {
+                        mode.setValue(m);
+                        find(stage, "预览提醒").fire();
+                        Stage popup =
+                                (Stage)
+                                        javafx.stage.Window.getWindows().stream()
+                                                .filter(w ->
+                                                        w instanceof Stage other
+                                                                && other != stage
+                                                                && other.isShowing())
+                                                .findFirst()
+                                                .orElseThrow();
+                        assertEquals(javafx.stage.StageStyle.TRANSPARENT, popup.getStyle());
+                        assertTrue(popup.getTitle().contains(m));
+                        snapshot(popup, prefix + "-" + m);
+                        Button finish =
+                                (Button)
+                                        popup.getScene().getRoot().lookupAll(".button").stream()
+                                                .filter(n ->
+                                                        n instanceof Button b
+                                                                && b.getStyleClass()
+                                                                        .contains("primary"))
+                                                .findFirst()
+                                                .orElseThrow();
+                        finish.fire();
+                    }
+                    assertFalse(stage.isResizable());
+                    assertEquals(javafx.stage.StageStyle.TRANSPARENT, stage.getStyle());
+                    assertTrue(stage.getScene().getRoot().lookupAll(".scroll-pane").isEmpty());
+                }
+                AboutWindow.showAboutWindow();
+                Stage about =
+                        (Stage)
+                                javafx.stage.Window.getWindows().stream()
+                                        .filter(w ->
+                                                w instanceof Stage s
+                                                        && s.isShowing()
+                                                        && "关于久坐小助手".equals(s.getTitle()))
+                                        .findFirst()
+                                        .orElseThrow();
+                about.getScene().getRoot().applyCss();
+                about.getScene().getRoot().layout();
+                assertTrue(
+                        about.getScene().getRoot().lookupAll(".label").stream()
+                                .anyMatch(
+                                        n -> n instanceof Label l && l.getText().equals("lxwise")));
+                about.getScene().getRoot().lookup(".win11-dialog-card").setOpacity(1);
+                about.getScene().getRoot().lookup(".win11-dialog-card").setScaleX(1);
+                about.getScene().getRoot().lookup(".win11-dialog-card").setScaleY(1);
+                snapshot(about, "about-window");
+                about.close();
+            } catch (Throwable e) {
+                failure.set(e);
+            } finally {
+                try {
+                    app.stop();
+                    stage.hide();
+                } catch (Exception e) {
+                    failure.compareAndSet(null, e);
+                }
+                done.countDown();
+            }
+        });
+        assertTrue(done.await(45, TimeUnit.SECONDS));
+        System.setProperty("user.home", home);
+        if (failure.get() == null && java.awt.SystemTray.isSupported()) {
+            TrayManager tray =
+                    new TrayManager(() -> {}, () -> {}, () -> {}, () -> {}, () -> {}, () -> true);
+            tray.init();
+            tray.showMenu(900, 700);
+            java.util.concurrent.atomic.AtomicBoolean built =
+                    new java.util.concurrent.atomic.AtomicBoolean();
+            for (int attempt = 0; attempt < 40 && !built.get(); attempt++) {
+                Thread.sleep(100);
+                javax.swing.SwingUtilities.invokeAndWait(() ->
+                        built.set(
+                                java.util.Arrays.stream(java.awt.Window.getWindows())
+                                        .anyMatch(w ->
+                                                w instanceof javax.swing.JWindow
+                                                        && w.isDisplayable()
+                                                        && w.getWidth() == 180)));
+            }
+            assertTrue(
+                    built.get(),
+                    "Tray menu must be constructed on EDT and attached to a JavaFX scene");
+            tray.close();
+            javax.swing.SwingUtilities.invokeAndWait(() -> {});
+        }
+        Platform.exit();
+        if (failure.get() != null) throw new AssertionError(failure.get());
+    }
 }

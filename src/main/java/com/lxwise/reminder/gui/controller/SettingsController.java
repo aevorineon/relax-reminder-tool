@@ -1,0 +1,173 @@
+package com.lxwise.reminder.gui.controller;
+
+import static com.lxwise.reminder.utils.UiFactory.*;
+
+import com.lxwise.reminder.db.Store;
+import com.lxwise.reminder.utils.*;
+
+import javafx.collections.FXCollections;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+
+import java.time.*;
+import java.util.*;
+
+/** 基础与高级设置页面，保存前验证，预览读取当前选择但不写入设置。 */
+public final class SettingsController {
+    private final Store store;
+    private final Map<String, Control> fields;
+    private final Runnable onSaved, preview;
+    private final java.util.function.Consumer<String> notify;
+
+    public SettingsController(
+            Store store,
+            Map<String, Control> fields,
+            Runnable onSaved,
+            Runnable preview,
+            java.util.function.Consumer<String> notify) {
+        this.store = store;
+        this.fields = fields;
+        this.onSaved = onSaved;
+        this.preview = preview;
+        this.notify = notify;
+    }
+
+    private String setting(String k, String d) {
+        return store.get(k, d);
+    }
+
+    private void message(String text) {
+        notify.accept(text);
+    }
+
+    private void field(VBox box, String title, String key, String type, String fallback) {
+        Control c;
+        if (type.equals("bool")) {
+            CheckBox b = new CheckBox();
+            b.setSelected(Boolean.parseBoolean(setting(key, fallback)));
+            c = b;
+        } else if (type.contains("|")) {
+            ComboBox<String> b =
+                    new ComboBox<>(FXCollections.observableArrayList(type.split("\\|")));
+            b.setValue(setting(key, fallback));
+            c = b;
+        } else {
+            TextField t = new TextField(setting(key, fallback));
+            t.setPrefWidth(130);
+            c = t;
+        }
+        c.setAccessibleText(title);
+        fields.put(key, c);
+        String help =
+                switch (key) {
+                    case "sitEnabled" -> "定时提醒你离开座位";
+                    case "waterEnabled" -> "规律补水，手动记录";
+                    case "sitMinutes" -> "每轮专注时长";
+                    case "restMinutes" -> "给身体留一点空隙";
+                    case "waterMinutes" -> "按自己的节奏设置";
+                    case "goal" -> "根据个人需要自行调整";
+                    case "cup" -> "记录饮水时的默认容量";
+                    case "start" -> "只在工作时间内提醒你";
+                    case "end" -> "支持跨夜的工作时间";
+                    case "days" -> "只在选定日期开启提醒";
+                    case "lunch" -> "12:00 — 13:00 暂停所有提醒";
+                    case "fullscreen" -> "演示、观影时避免弹窗";
+                    case "idle" -> "返回电脑后重新开始专注";
+                    case "merge" -> "5 分钟内的喝水与休息一起提醒";
+                    case "mode" -> "选择适合你的提醒强度";
+                    case "sound" -> "提醒时播放声音";
+                    case "volume" -> "提示音播放音量";
+                    case "startup" -> "登录系统后自动运行";
+                    default -> "";
+                };
+        VBox caption = new VBox(6, new Label(title), label(help, "small"));
+        HBox line = row(caption, c);
+        line.getStyleClass().add("field");
+        box.getChildren().add(line);
+    }
+
+    public VBox basic() {
+        VBox content = new VBox(22);
+        VBox a = card("久坐提醒"), b = card("喝水提醒"), c = card("工作时间");
+        a.getStyleClass().add("settings-card");
+        b.getStyleClass().add("settings-card");
+        c.getStyleClass().add("settings-card");
+        field(a, "开启久坐提醒", "sitEnabled", "bool", "true");
+        field(a, "提醒间隔 / 分钟", "sitMinutes", "int", "45");
+        field(a, "休息时长 / 分钟", "restMinutes", "int", "3");
+        field(b, "开启喝水提醒", "waterEnabled", "bool", "true");
+        field(b, "提醒间隔 / 分钟", "waterMinutes", "int", "60");
+        field(b, "每日饮水目标 / ml", "goal", "int", "2000");
+        field(b, "每杯容量 / ml", "cup", "int", "200");
+        TextField start = new TextField(setting("start", "09:00")),
+                end = new TextField(setting("end", "18:00"));
+        start.setPrefWidth(108);
+        end.setPrefWidth(108);
+        start.setAccessibleText("开始时间");
+        end.setAccessibleText("结束时间");
+        fields.put("start", start);
+        fields.put("end", end);
+        HBox times =
+                row(
+                        new VBox(6, new Label("提醒时段"), label("只在工作时间内提醒你", "small")),
+                        new HBox(10, start, label("—", "muted"), end));
+        times.getStyleClass().add("field");
+        HBox timeInputs = (HBox) times.getChildren().getLast();
+        HBox.setHgrow(timeInputs, Priority.NEVER);
+        timeInputs.setMaxWidth(Region.USE_PREF_SIZE);
+        c.getChildren().add(times);
+        field(c, "生效日期", "days", "工作日|每天|周末", "工作日");
+        content.getChildren().addAll(row(a, b), c, actions(button("保存设置", this::save)));
+        return content;
+    }
+
+    public VBox advanced() {
+        VBox content = new VBox(22);
+        VBox a = card("减少打扰"), b = card("提醒方式");
+        a.getStyleClass().add("settings-card");
+        b.getStyleClass().add("settings-card");
+        field(a, "午休免打扰 12:00—13:00", "lunch", "bool", "true");
+        field(a, "全屏时暂缓（Windows）", "fullscreen", "bool", "true");
+        field(a, "离开 5 分钟后重置（Windows）", "idle", "bool", "true");
+        field(a, "合并 5 分钟内提醒", "merge", "bool", "true");
+        field(b, "提醒形式", "mode", "轻量弹窗|全屏提醒|仅通知", "轻量弹窗");
+        field(b, "提示音", "sound", "bool", "true");
+        field(b, "音量 0—100", "volume", "int", "50");
+        field(b, "开机启动（Windows）", "startup", "bool", "false");
+        content.getChildren()
+                .addAll(row(a, b), actions(button("预览提醒", preview), button("保存设置", this::save)));
+        return content;
+    }
+
+    private void save() {
+        try {
+            Map<String, String> values = new LinkedHashMap<>();
+            for (var f : fields.entrySet()) {
+                Control c = f.getValue();
+                String v =
+                        c instanceof CheckBox b
+                                ? "" + b.isSelected()
+                                : c instanceof ComboBox<?> b
+                                        ? b.getValue().toString()
+                                        : ((TextField) c).getText().trim();
+                String k = f.getKey();
+                if (List.of("sitMinutes", "restMinutes", "waterMinutes", "goal", "cup", "volume")
+                        .contains(k)) {
+                    int n = Integer.parseInt(v);
+                    if (n < (k.equals("volume") ? 0 : 1) || n > (k.equals("volume") ? 100 : 10000))
+                        throw new IllegalArgumentException("数值超出范围：" + k);
+                }
+                if (k.equals("start") || k.equals("end")) LocalTime.parse(v);
+                values.put(k, v);
+            }
+            if (values.containsKey("startup")
+                    && !values.get("startup").equals(setting("startup", "false")))
+                DesktopSupport.startup(Boolean.parseBoolean(values.get("startup")));
+            values.forEach(store::put);
+            onSaved.run();
+            message("设置已保存");
+        } catch (Exception e) {
+            message("保存失败：" + e.getMessage());
+        }
+    }
+}

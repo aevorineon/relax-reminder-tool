@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.layout.*?>
+<!-- 主窗口外壳。动态页面由独立控制器构建，统一使用主题 CSS。 -->
+<BorderPane fx:id="root" xmlns:fx="http://javafx.com/fxml/1">
+ <left><VBox fx:id="navigationPane" spacing="12" /></left>
+ <center><StackPane /></center>
+</BorderPane>
