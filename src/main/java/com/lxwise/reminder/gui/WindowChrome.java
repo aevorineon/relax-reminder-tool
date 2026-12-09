@@ -9,10 +9,11 @@ import javafx.stage.*;
 public final class WindowChrome {
     private WindowChrome() {}
 
-    public static Scene install(Stage stage, BorderPane design, Runnable close, Runnable about) {
+    public static Scene install(
+            Stage stage, BorderPane design, Runnable close, Runnable about, Runnable updates) {
         stage.initStyle(StageStyle.TRANSPARENT);
         stage.setResizable(false);
-        Label title = new Label("久坐小助手  2.0");
+        Label title = new Label("久坐小助手  " + com.lxwise.reminder.update.AppInfo.version());
         title.getStyleClass().add("small");
         Region space = new Region();
         HBox.setHgrow(space, Priority.ALWAYS);
@@ -25,7 +26,9 @@ public final class WindowChrome {
         MenuItem info = new MenuItem("关于久坐小助手"), quit = new MenuItem("退出应用");
         info.setOnAction(e -> about.run());
         quit.setOnAction(e -> javafx.application.Platform.exit());
-        options.getItems().addAll(info, quit);
+        MenuItem update = new MenuItem("检查更新");
+        update.setOnAction(e -> updates.run());
+        options.getItems().addAll(update, info, quit);
         menu.setOnAction(e -> {
             options.getStyleClass().remove("dark");
             if (design.getStyleClass().contains("dark")) options.getStyleClass().add("dark");

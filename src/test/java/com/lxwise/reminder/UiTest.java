@@ -270,6 +270,18 @@ class UiTest {
                 about.getScene().getRoot().lookup(".win11-dialog-card").setScaleY(1);
                 snapshot(about, "about-window");
                 about.close();
+                UpdateWindow.show(stage, () -> true);
+                Stage update =
+                        (Stage)
+                                javafx.stage.Window.getWindows().stream()
+                                        .filter(w ->
+                                                w instanceof Stage s
+                                                        && s.isShowing()
+                                                        && "软件更新".equals(s.getTitle()))
+                                        .findFirst()
+                                        .orElseThrow();
+                snapshot(update, "update-window");
+                update.close();
             } catch (Throwable e) {
                 failure.set(e);
             } finally {
@@ -299,7 +311,7 @@ class UiTest {
                                         .anyMatch(w ->
                                                 w instanceof javax.swing.JWindow
                                                         && w.isDisplayable()
-                                                        && w.getWidth() == 180)));
+                                                        && w.getWidth() == 128)));
             }
             assertTrue(
                     built.get(),

@@ -9,6 +9,7 @@ public final class MessageUtils {
 
     public static void info(Stage owner, boolean dark, String text) {
         Alert alert = new Alert(Alert.AlertType.INFORMATION, text, ButtonType.OK);
+        alert.initStyle(javafx.stage.StageStyle.TRANSPARENT);
         alert.setTitle("久坐小助手");
         alert.setHeaderText(null);
         if (owner != null) alert.initOwner(owner);
@@ -20,6 +21,7 @@ public final class MessageUtils {
                                 .toExternalForm());
         alert.getDialogPane().getStyleClass().add("app");
         if (dark) alert.getDialogPane().getStyleClass().add("dark");
+        alert.getDialogPane().getScene().setFill(javafx.scene.paint.Color.TRANSPARENT);
         alert.showAndWait();
     }
 }

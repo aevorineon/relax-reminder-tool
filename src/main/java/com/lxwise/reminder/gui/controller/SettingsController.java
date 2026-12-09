@@ -157,8 +157,9 @@ public final class SettingsController {
         a.getStyleClass().add("settings-card");
         b.getStyleClass().add("settings-card");
         field(a, "午休免打扰 12:00—13:00", "lunch", "bool", "true");
-        field(a, "全屏时暂缓（Windows）", "fullscreen", "bool", "true");
-        field(a, "离开 5 分钟后重置（Windows）", "idle", "bool", "true");
+        field(a, "全屏时暂缓", "fullscreen", "bool", "true");
+        field(a, "离开 5 分钟后重置", "idle", "bool", "true");
+        field(a, "启动时检查新版本", "updateCheck", "bool", "true");
         field(a, "合并 5 分钟内提醒", "merge", "bool", "true");
         field(b, "提醒形式", "mode", "轻量弹窗|全屏提醒|仅通知", "轻量弹窗");
         field(b, "提示音", "sound", "bool", "true");
@@ -218,7 +219,7 @@ public final class SettingsController {
                 .addListener((o, old, scene) -> {
                     if (scene == null) sounds.close();
                 });
-        field(b, "开机启动（Windows）", "startup", "bool", "false");
+        field(b, "登录系统时启动", "startup", "bool", "false");
         content.getChildren()
                 .addAll(row(a, b), actions(button("预览提醒", preview), button("保存设置", this::save)));
         return content;

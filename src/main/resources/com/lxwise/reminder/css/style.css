@@ -174,3 +174,12 @@
 .stat-metric-card .metric { -fx-font-size:26px; }
 .chart { -fx-pref-height:200; }
 .tooltip { -fx-background-color:-surface; -fx-text-fill:-ink; -fx-border-color:-line; -fx-background-radius:8; -fx-border-radius:8; -fx-padding:12; }
+
+/* 紧凑托盘与升级窗口。透明顶层窗口由 CSS 自绘圆角，不依赖系统装饰。 */
+.tray-menu { -fx-padding:6; -fx-background-radius:9; -fx-border-color:-line; -fx-border-radius:9; }
+.tray-menu .button { -fx-min-height:34; -fx-padding:6 10; -fx-background-radius:6; }
+.dialog-pane { -fx-background-radius:14; -fx-border-color:-line; -fx-border-radius:14; }
+.fullscreen-surface .reminder-card { -fx-background-radius:20; -fx-border-radius:20; -fx-padding:36; }
+.fullscreen-surface .timer { -fx-font-size:64px; -fx-font-weight:normal; }
+.update-card { -fx-padding:28; -fx-background-color:-surface; -fx-background-radius:16; -fx-border-color:-line; -fx-border-radius:16; }
+.update-notes { -fx-text-fill:-muted; -fx-font-size:13px; }

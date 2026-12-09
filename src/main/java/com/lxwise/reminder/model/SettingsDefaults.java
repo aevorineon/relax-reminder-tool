@@ -26,6 +26,7 @@ public final class SettingsDefaults {
                     Map.entry("sound", "true"),
                     Map.entry("volume", "40"),
                     Map.entry("startup", "false"),
+                    Map.entry("updateCheck", "true"),
                     Map.entry("soundChoice", "晨光钢琴"),
                     Map.entry("soundFile", ""),
                     Map.entry("theme", "A · 清透日常"));

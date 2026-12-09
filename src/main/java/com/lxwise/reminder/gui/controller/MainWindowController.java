@@ -48,7 +48,7 @@ public final class MainWindowController {
     private double sit, water;
     private String page = "今日概览";
     private final Map<String, Control> fields = new LinkedHashMap<>();
-    private Label clock, waterLabel, status;
+    private Label clock, status;
     private javafx.scene.shape.Arc progress;
     private Label waterClock;
     private Stage reminder;
@@ -80,7 +80,7 @@ public final class MainWindowController {
                         StandardOpenOption.WRITE);
         lock = lockChannel.tryLock();
         if (lock == null) {
-            message("2.0 已经在运行，请从系统托盘打开。");
+            message("应用已经在运行，请从系统托盘打开。");
             lockChannel.close();
             Platform.exit();
             return;
@@ -161,11 +161,14 @@ public final class MainWindowController {
                             if (tray != null && tray.supported()) s.hide();
                             else Platform.exit();
                         },
-                        AboutWindow::showAboutWindow);
+                        AboutWindow::showAboutWindow,
+                        () ->
+                                UpdateWindow.show(
+                                        stage, () -> root.getStyleClass().contains("dark")));
         scene.getStylesheets()
                 .add(getClass().getResource("/com/lxwise/reminder/css/style.css").toExternalForm());
         s.setScene(scene);
-        s.setTitle("久坐小助手 2.0");
+        s.setTitle("久坐小助手 " + com.lxwise.reminder.update.AppInfo.version());
         theme();
         render();
         setupTray();
@@ -176,6 +179,12 @@ public final class MainWindowController {
             }
         });
         s.show();
+        if (yes("updateCheck") && !Boolean.getBoolean("relax.test")) {
+            PauseTransition check = new PauseTransition(Duration.seconds(4));
+            check.setOnFinished(e ->
+                    UpdateWindow.show(stage, () -> root.getStyleClass().contains("dark"), true));
+            check.play();
+        }
         ticker = new Timeline(new KeyFrame(Duration.seconds(1), e -> tick()));
         ticker.setCycleCount(Animation.INDEFINITE);
         ticker.play();
@@ -398,17 +407,7 @@ public final class MainWindowController {
     }
 
     private void message(String text) {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION, text, ButtonType.OK);
-        alert.setTitle("久坐小助手");
-        alert.setHeaderText(null);
-        if (stage != null) alert.initOwner(stage);
-        alert.getDialogPane()
-                .getStylesheets()
-                .add(getClass().getResource("/com/lxwise/reminder/css/style.css").toExternalForm());
-        alert.getDialogPane().getStyleClass().add("app");
-        if (root != null && root.getStyleClass().contains("dark"))
-            alert.getDialogPane().getStyleClass().add("dark");
-        alert.showAndWait();
+        MessageUtils.info(stage, root != null && root.getStyleClass().contains("dark"), text);
     }
 
     private void setupTray() {
@@ -441,7 +440,7 @@ public final class MainWindowController {
                         Platform::exit,
                         () -> root.getStyleClass().contains("dark"));
         tray.init();
-        Platform.setImplicitExit(false);
+        Platform.setImplicitExit(!tray.supported());
     }
 
     public void stop() throws Exception {

@@ -55,7 +55,8 @@ public class AboutWindow {
                     stage.setOnHidden(e -> current = null);
                     stage.initStyle(StageStyle.TRANSPARENT);
 
-                    Label title = new Label("久坐小助手 2.0");
+                    Label title =
+                            new Label("久坐小助手 " + com.lxwise.reminder.update.AppInfo.version());
                     title.getStyleClass().add("win11-dialog-title");
 
                     Label subtitle = new Label("不打断你的工作，但保护你的身体");

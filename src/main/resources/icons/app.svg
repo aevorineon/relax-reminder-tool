@@ -1,1 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><defs><linearGradient id="water" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#c1ec86"/><stop offset="1" stop-color="#62c6b2"/></linearGradient></defs><rect x="8" y="8" width="240" height="240" rx="60" fill="#172820"/><path d="M128 35C109 64 65 106 65 148a63 63 0 0 0 126 0c0-42-44-84-63-113Z" fill="url(#water)"/><circle cx="128" cy="148" r="38" fill="none" stroke="#17362c" stroke-width="10"/><path d="M128 124v26l18 11" fill="none" stroke="#17362c" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M97 92l-7 11" stroke="#f2ffe9" opacity=".7" stroke-width="7" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<rect x="8" y="8" width="240" height="240" rx="60" fill="#15251e"/>
+<path d="M169 67a68 68 0 1 0-13 113" fill="none" stroke="#bce78b" stroke-width="17" stroke-linecap="round"/>
+<path d="M117 80v45l28 16" fill="none" stroke="#bce78b" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M187 121c-9 16-28 35-28 53a28 28 0 0 0 56 0c0-18-19-37-28-53Z" fill="#76c9cf"/>
+</svg>

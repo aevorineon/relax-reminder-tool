@@ -48,13 +48,19 @@ public final class ReminderWindow {
         badge.setText(preview ? "提醒效果预览 · 不计入记录" : "休息时间到了");
         title.setText(types.contains("起身活动") ? "起来走一走吧" : "喝杯水，补充一点能量");
         copy.setText("把视线从屏幕移开，舒展肩膀。\n给自己 " + rest + " 分钟，回来继续。");
+        timer.setText("%02d:00".formatted(rest));
         long start = System.nanoTime();
         Timeline ticker =
                 new Timeline(
                         new KeyFrame(
                                 Duration.seconds(1),
                                 e -> {
-                                    long n = (System.nanoTime() - start) / 1_000_000_000;
+                                    long n =
+                                            Math.max(
+                                                    0,
+                                                    rest * 60
+                                                            - (System.nanoTime() - start)
+                                                                    / 1_000_000_000);
                                     timer.setText("%02d:%02d".formatted(n / 60, n % 60));
                                 }));
         ticker.setCycleCount(Animation.INDEFINITE);
@@ -75,6 +81,7 @@ public final class ReminderWindow {
                         .orElse(Screen.getPrimary())
                         .getVisualBounds();
         double w = 640, h = 340;
+        Timeline ambience = new Timeline();
         if (mode.equals("全屏提醒")) {
             double minX = Double.POSITIVE_INFINITY,
                     minY = Double.POSITIVE_INFINITY,
@@ -136,6 +143,21 @@ public final class ReminderWindow {
             card.resizeRelocate(
                     local.getMinX(), local.getMinY(), local.getWidth(), local.getHeight());
             card.setManaged(false);
+            // 仅绘制一个小型柔光圆，不使用图片、模糊滤镜或全屏逐帧重绘背景。
+            javafx.scene.shape.Circle glow =
+                    new javafx.scene.shape.Circle(
+                            300, javafx.scene.paint.Color.web(dark ? "#b7e779" : "#286be8", .08));
+            glow.setCenterX(local.getMinX() + local.getWidth() / 2);
+            glow.setCenterY(local.getMinY() + local.getHeight() / 2);
+            glow.setMouseTransparent(true);
+            desktop.getChildren().addFirst(glow);
+            ambience.getKeyFrames()
+                    .addAll(
+                            new KeyFrame(Duration.ZERO, new KeyValue(glow.opacityProperty(), .35)),
+                            new KeyFrame(
+                                    Duration.seconds(5), new KeyValue(glow.opacityProperty(), .8)));
+            ambience.setAutoReverse(true);
+            ambience.setCycleCount(Animation.INDEFINITE);
         } else {
             final double[] offset = new double[2];
             card.addEventFilter(
@@ -169,7 +191,10 @@ public final class ReminderWindow {
             e.consume();
             result.accept("已跳过");
         });
-        stage.setOnHidden(e -> ticker.stop());
+        stage.setOnHidden(e -> {
+            ticker.stop();
+            ambience.stop();
+        });
         scene.setOnKeyPressed(e -> {
             if (e.getCode() == javafx.scene.input.KeyCode.ESCAPE) result.accept("已跳过");
         });
@@ -181,6 +206,7 @@ public final class ReminderWindow {
             stage.setHeight(bounds.getHeight());
         }
 
+        if (mode.equals("全屏提醒")) ambience.play();
         ticker.play();
         return stage;
     }

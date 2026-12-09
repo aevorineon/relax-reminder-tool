@@ -16,6 +16,7 @@ import javax.swing.*;
 /** Port of 1.0's AWT TrayIcon + Swing JWindow + JFXPanel menu, with EDT ownership. */
 public final class TrayManager implements AutoCloseable {
     private TrayIcon icon;
+    private volatile boolean available;
     private JWindow menu;
     private JFXPanel panel;
     private final Runnable start, pause, settings, about, exit;
@@ -66,6 +67,8 @@ public final class TrayManager implements AutoCloseable {
                             }
                         });
                 SystemTray.getSystemTray().add(icon);
+                available = true;
+                Platform.runLater(() -> Platform.setImplicitExit(false));
             } catch (Exception e) {
                 System.err.println("Tray: " + e.getMessage());
             }
@@ -76,9 +79,15 @@ public final class TrayManager implements AutoCloseable {
         SwingUtilities.invokeLater(() -> {
             if (menu == null) {
                 menu = new JWindow();
+                try {
+                    menu.setBackground(new Color(0, 0, 0, 0));
+                } catch (UnsupportedOperationException ignored) {
+                    /* 桌面不支持透明时使用原生边界。 */
+                }
                 menu.setAlwaysOnTop(true);
                 menu.setFocusableWindowState(true);
                 panel = new JFXPanel();
+                panel.setOpaque(false);
                 menu.add(panel);
                 menu.addWindowFocusListener(
                         new WindowAdapter() {
@@ -104,7 +113,8 @@ public final class TrayManager implements AutoCloseable {
                     });
                     box.getChildren().add(b);
                 }
-                Scene scene = new Scene(box, 180, 252);
+                Scene scene = new Scene(box, 128, 210);
+                scene.setFill(javafx.scene.paint.Color.TRANSPARENT);
                 scene.getStylesheets()
                         .add(
                                 getClass()
@@ -112,11 +122,17 @@ public final class TrayManager implements AutoCloseable {
                                         .toExternalForm());
                 panel.setScene(scene);
                 SwingUtilities.invokeLater(() -> {
-                    menu.setSize(180, 252);
+                    menu.setSize(128, 210);
+                    try {
+                        menu.setShape(
+                                new java.awt.geom.RoundRectangle2D.Double(0, 0, 128, 210, 12, 12));
+                    } catch (UnsupportedOperationException ignored) {
+                        /* 不支持原生裁剪时仍保留 CSS 圆角。 */
+                    }
                     Rectangle screen = menu.getGraphicsConfiguration().getBounds();
                     menu.setLocation(
-                            Math.max(screen.x, Math.min(x - 170, screen.x + screen.width - 180)),
-                            Math.max(screen.y, y - 260));
+                            Math.max(screen.x, Math.min(x - 118, screen.x + screen.width - 128)),
+                            Math.max(screen.y, y - 218));
                     menu.setVisible(true);
                     menu.requestFocus();
                     if (com.lxwise.reminder.utils.DesktopSupport.windows()) {
@@ -168,7 +184,9 @@ public final class TrayManager implements AutoCloseable {
         SwingUtilities.invokeLater(() -> {
             if (icon != null)
                 icon.setToolTip(
-                        "久坐小助手 2.0\n"
+                        "久坐小助手 "
+                                + com.lxwise.reminder.update.AppInfo.version()
+                                + "\n"
                                 + phase
                                 + "\n"
                                 + (paused
@@ -178,7 +196,7 @@ public final class TrayManager implements AutoCloseable {
     }
 
     public boolean supported() {
-        return SystemTray.isSupported();
+        return available;
     }
 
     public void close() {

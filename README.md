@@ -1,76 +1,151 @@
-# 久坐小助手 2.0
+<p align="center"><img src="src/main/resources/icons/app-128.png" width="88" alt="Relax Reminder icon"></p>
 
-Java 25 + JavaFX 25 + SQLite，本地运行的久坐与喝水双提醒桌面应用。
+<h1 align="center">久坐小助手 · Relax Reminder</h1>
+<p align="center">让工作有节奏，让休息成为习惯。</p>
+<p align="center">
+  <a href="https://github.com/aevorineon/relax-reminder-tool/actions/workflows/ci.yml"><img src="https://github.com/aevorineon/relax-reminder-tool/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/aevorineon/relax-reminder-tool/releases"><img src="https://img.shields.io/github/v/release/aevorineon/relax-reminder-tool" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache 2.0"></a>
+  <img src="https://img.shields.io/badge/Java-25-527E99" alt="Java 25">
+  <img src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-desktop-82ba86" alt="Desktop platforms">
+</p>
+<p align="center"><a href="#下载与运行">下载</a> · <a href="#功能">功能</a> · <a href="#自动升级">自动升级</a> · <a href="#开发">开发</a> · <a href="#star-history">Star History</a></p>
 
-## 开发与构建
+久坐与喝水双提醒桌面应用，使用 JavaFX 构建。无需注册，设置和记录保存在本地 SQLite；应用自带 Java 运行时。
 
-```powershell
+## 界面
+
+| 专注绿洲 | 清透日常 |
+| --- | --- |
+| ![深色界面](doc/screenshots/dark.png) | ![浅色界面](doc/screenshots/light.png) |
+
+截图来自实际应用的测试配置；统计和提醒记录不会预填演示数据。
+
+## 功能
+
+- **双提醒**：独立的久坐、喝水计时，开始、暂停、恢复、延后、跳过和完成。
+- **尊重专注**：工作时段、工作日/周末、午休免打扰、离开重置、全屏暂缓、临近提醒合并。
+- **三种提醒**：可拖动轻量卡片、全屏覆盖、右下角通知；多屏时提示卡片仍位于主屏中心。
+- **双主题**：太阳/月亮切换，自绘圆角窗口、菜单、日历、提示与升级界面。
+- **轻缓提示音**：三段约 4—5 秒的原创和弦，本地 WAV/AIFF/AU、试听和音量滑块。
+- **真实数据**：日期范围搜索、分页、CSV 导出；活动、饮水、完成率、休息时长、达标天数与延后/跳过统计。
+- **托盘与登录启动**：托盘开始、暂停、设置、关于、退出；只修改当前用户的启动项。
+- **更新与恢复**：GitHub Release 检查、进度、SHA-256 校验、安装重启和启动失败回滚。
+
+## 下载与运行
+
+从 [GitHub Releases](https://github.com/aevorineon/relax-reminder-tool/releases/latest) 下载与你的系统、CPU 对应的文件：
+
+| 平台 | 便携包 / 自动升级包 | 原生安装包 |
+| --- | --- | --- |
+| Windows x64 | `RelaxReminder2-版本-windows-x64.zip` | MSI |
+| macOS Apple Silicon | `RelaxReminder2-版本-macos-arm64.zip` | DMG |
+| macOS Intel | `RelaxReminder2-版本-macos-x64.zip` | DMG |
+| Linux x64 | `RelaxReminder2-版本-linux-x64.zip` | DEB |
+
+ZIP 需完整解压。Windows 运行 `RelaxReminder2/RelaxReminder2.exe`；macOS 打开 `RelaxReminder2.app`；Linux 运行 `RelaxReminder2/bin/RelaxReminder2`。不要只复制 EXE，也不要把不同 CPU 的运行时混用。
+
+关闭主窗口后，如当前桌面支持托盘，应用继续运行；从托盘选择“退出”彻底结束。没有托盘的桌面环境，关闭按钮会退出应用。
+
+### 平台能力
+
+| 能力 | Windows | macOS | Linux |
+| --- | --- | --- | --- |
+| 基础提醒、双主题、记录、统计、提示音 | 支持 | 支持 | 支持 |
+| 登录启动 | 用户启动项 | LaunchAgent | XDG autostart |
+| 全屏/空闲探测 | 原生 API | CoreGraphics | X11 工具可用时支持 |
+| 自动升级 | 可写应用目录 | 可写应用目录 | 可写应用目录 |
+| 托盘 | 系统托盘 | 系统状态栏可用时 | 依赖桌面托盘支持 |
+
+Linux X11 可安装 `x11-utils` 和 `xprintidle`；Wayland 不提供统一的跨应用全屏/空闲探测权限，相关检测会降级，不影响普通定时提醒。macOS/Linux 的构建和 UI 测试由对应平台 CI 执行，本地 Windows 测试不能替代这些验证。
+
+当前发布脚本没有配置 Apple Developer 签名、公证或 Windows 商业证书。系统可能要求确认开发者来源；正式分发可在 CI 中增加组织自己的签名流程。系统级只读安装目录不尝试提权替换，请使用系统安装包更新或移动到用户可写目录。
+
+## 第一次使用
+
+1. 在基础设置中设置工作时段和提醒间隔，保存后点击“开始提醒”。
+2. 通过右上角菜单检查更新；在高级设置中选择提醒形式、提示音和音量。
+3. 手动记录喝水，或完成提醒后自动记入对应记录；统计从这些实际操作计算。
+
+新配置默认每坐 30 分钟活动 3 分钟，办公饮水目标 1200 ml、每小时 150 ml。已有设置不会被新版覆盖，可通过“使用办公推荐值”主动回填并保存。它是可调整的办公起点，不是适用于所有人的医学处方或全天饮水需求。[依据与说明](doc/defaults-and-assets.md)
+
+## 自动升级
+
+更新地址随构建时的 GitHub 仓库注入，派生仓库不会继续从上游获取可执行文件。
+
+1. 应用读取当前仓库稳定 Release 中的 `update.properties`，仅接受更高的 `x.y.z` 版本。
+2. 下载对应系统及架构的 ZIP，流式检查大小与 SHA-256；不从任意第三方 URL 下载。
+3. 校验后展开到应用旁的独立临时目录，拒绝越界路径、重复文件和超限内容。
+4. 点击“安装并重启”后，独立助手等待旧进程退出，将旧目录备份，再替换、启动新版本。
+5. 新版本启动后写入就绪回执。没有回执时助手恢复旧目录并重启；备份保留便于排查。
+
+更新不移动数据库。开发运行、被改名的应用根目录或无写权限的系统安装目录不会自动替换。`SHA256SUMS` 用于下载完整性检查，不等同于发布者代码签名。首次稳定 Release 需要包含四个平台包和更新清单；旧发布没有清单时应用显示无可用更新。
+
+## 数据与隐私
+
+数据目录为 `~/.relax-reminder/v2/`，其中 `reminder.db` 保存设置与记录，`updates/` 保存升级状态和日志。除用户开启的 GitHub 更新检查/下载外，应用不上传提醒记录或设置。
+
+记录只保留最近一个自然月，启动及跨日自动清理，统计使用相同保留范围。休息时长为实际经过秒数；完成率不含手动饮水和延后操作；饮水达标天数按当前目标计算。修改目标后，达标统计会重新计算。
+
+## 开发
+
+需要 **JDK 25、Maven 3.9+、Python 3.11+**。日常运行无需安装 Python；应用依赖不包含 Python 包。
+
+```sh
 mvn test
 mvn javafx:run
+python scripts/package.py --build-name local-release
+```
+
+Linux 无桌面 CI 使用 `xvfb-run -a mvn test`。每次打包使用新的目录，避免覆盖运行中的程序。`--native` 同时创建 MSI/DMG/DEB；Windows 需 WiX，Linux DEB 需 fakeroot。Windows 原入口仍可用：
+
+```powershell
 powershell -ExecutionPolicy Bypass -File scripts/package-windows.ps1
 ```
 
-打包脚本使用 jlink 精简运行时，产出含 Java 运行环境的 Windows 应用目录和 ZIP。每次使用新的构建目录，不覆盖运行中的程序。`-BuildName my-build` 可指定目录名；也支持 Maven 属性 `-Dreminder.buildDirectory=绝对路径`。ZIP 解压后运行 EXE，分发时需要整个应用目录。
-
-## 界面与交互
-
-- 两套主题：A 清透日常 / B 专注绿洲，以太阳月亮开关切换。
-- 自绘标题栏、应用菜单、拖动、最小化、关闭到托盘；按屏幕可用区域适配固定比例窗口，不允许手动拉伸；内容没有滚动容器。
-- 记录页使用自绘日历，限制选择到最近一个月；每页 8 条，前后翻页，无滚动条。导出当前日期和类型筛选下的全部记录。
-- 提醒形式为居中轻量弹窗、全屏提醒和右下角可操作通知卡片；全部使用主题化自绘界面。预览采用当前选项，不保存设置也能预览，不写入记录。
-- 独立双提醒、工作时段、午休、全屏暂缓、离开重置、临近提醒合并、音量、Windows 开机启动。
-- 托盘沿用 1.0 的 AWT TrayIcon + Swing JWindow + JFXPanel，支持开始、暂停、设置、关于、退出；双击打开设置，右键显示菜单，失焦或外部点击收起。
-
-## 本地数据与统计
-
-数据库位于 `%USERPROFILE%/.relax-reminder/v2/reminder.db`，不读取或覆盖 1.0 数据。启动与跨日时删除早于今天减一个自然月零点的记录；边界当日保留。此保留规则同时适用于记录与统计，不生成演示数据。
-
-饮水量来自手动记录或完成喝水提醒；起身次数只计算已完成的起身提醒。休息时长按提醒显示至完成时实际经过的秒数计算。完成率不含手动饮水及延后操作；中断、跳过和未处理计入分母。日均按已经过的自然日计算，无记录日为零。崩溃遗留的待处理记录恢复为中断。
-
-## 性能与验证
-
-设置在启动时读入缓存，计时不再反复查询 SQLite；记录缓存随写入失效，按日期建立索引。提示音为小型 PCM 音效，移除 JavaFX Media/FXML 依赖，打包排除旧视频与未使用素材。托盘菜单延迟创建，Swing 操作归属 EDT，提醒计时器关闭时释放。
-
-2026-12-09 同机 Windows 启动后约 8 秒一次采样：旧应用目录约 148.37 MiB，新目录约 72.81 MiB，ZIP 约 55.99 MiB。实际 JVM 的私有内存约 277.3 → 227.3 MiB，工作集约 219.1 → 212.2 MiB。采样受操作系统和缓存影响，不代表长期内存上限；160 MiB 堆上限不包含图形、线程与原生库内存。
-
-测试涵盖 SQLite 持久化、一个月边界清理、缓存失效、时段规则、双主题五页面、按钮状态对比度、自绘日历、三种提醒模式及托盘菜单构建。UI 测试使用独立数据目录。
-
-全屏和离开检测、开机启动当前针对 Windows；跨屏全屏检测仍按主屏边界判断。移动安装位置后，请关闭并重新开启开机启动。
-
-## 本轮界面与结构调整
-
-- 轻量提醒和右下角通知只显示单层圆角卡片；全屏提醒按 1.0 的虚拟桌面坐标覆盖多显示器。
-- 主窗口透明圆角外壳，下拉菜单和应用菜单采用统一圆角；关于窗口复用 1.0 的作者信息、链接、头像、复制操作及显示动画，使用当前主题。
-- 初始状态为“开始提醒”（实心主按钮）；暂停后显示“恢复提醒”（主题色描边），恢复保留当前计时，开始才初始化周期。
-- 记录支持开始日期、结束日期、类型组合搜索，范围两端均包含整天；导出当前搜索的所有结果。
-- 托盘菜单显示期间，在 Windows 使用系统鼠标状态检测菜单外按下事件，弥补 AWT 监听只覆盖本进程的限制；隐藏后停止轮询。
-
-代码按 1.0 的目录习惯拆分：
+### 项目结构
 
 ```text
-com.lxwise.reminder
-├── ReminderApplication / AppLauncher  应用入口
-├── gui/controller                    首页、设置、记录、统计、主窗口控制器
-├── gui/components                    日期、主题开关、图标等组件
-├── gui                               提醒、全屏覆盖、窗口栏、关于、托盘
-├── core                              查询规则、时段与统计口径
-├── db                                SQLite 初始化和缓存
-├── model                             记录模型与日期范围
-└── utils                             通用 UI、消息、系统适配、外部点击规则
-resources/com/lxwise/reminder/gui      主窗口与提醒卡片 FXML
-resources/com/lxwise/reminder/css      主样式与主题变量
-resources/db/migration                数据库初始化 SQL
+src/main/java/com/lxwise/reminder/
+  gui/controller/    页面与主窗口装配
+  gui/components/    日历、主题开关等组件
+  gui/               全屏、托盘、窗口栏、关于、更新界面
+  core/              查询规则、时段、统计口径
+  db/                SQLite 与缓存
+  model/             设置默认值、记录、日期范围
+  update/            版本、下载校验、升级助手调度
+  utils/             平台适配、消息、交互动效、提示音
+src/main/resources/  FXML、CSS、SQL、音效、图标、升级助手
+scripts/            三平台打包、发布清单与开发资源生成
+.github/workflows/  四构建环境 CI、聚合发布
 ```
 
-使用四空格缩进，生命周期、缓存失效、日期闭区间和托盘外部点击等关键逻辑有中文说明。FXML 的引入恢复了 javafx-fxml 依赖，精简运行时同步包含 java.scripting。
+### 发布
 
-## 双提醒增强
+CI/Release 的矩阵结构参考 `network-port-tools`，在 Windows x64、Linux x64、macOS Intel / Apple Silicon 上原生构建。只有全部平台成功后才汇总更新清单。
 
-- 全屏遮罩覆盖整个虚拟桌面，提示卡片固定在主屏中心；轻量卡片和右下角通知均可拖动。
-- 所有基础与高级设置（含缺省值）写入 SQLite，整页保存使用事务，旧设置不被推荐值覆盖。
-- 新安装初始值：每坐 30 分钟活动 3 分钟；办公饮水目标 1200 ml，每小时 150 ml。可通过“使用办公推荐值”回填表单再保存；这不是适合所有人的全天饮水或医疗处方。
-- 三段原创短提示音、本地 WAV/AIFF/AU 选择和试听、音量滑块。音频长度最多 30 秒、8 MB，源文件路径保存到 DB。
-- 新水滴时钟图标已用于主窗口、托盘及 Windows EXE；包含多分辨率 ICO 和 PNG。
-- 统计新增实际休息时长、饮水达标天数、延后/跳过次数；卡片和图表点位有短悬停动效，点位显示当日详情。
+1. 修改 `pom.xml` 版本为稳定的 `x.y.z`，运行测试并更新说明。
+2. 推送匹配的标签，例如 `v2.1.0`；标签必须与包内版本一致。
+3. Release 工作流上传 ZIP、原生安装包、`update.properties` 与 `SHA256SUMS`。
 
-依据、口径及资源说明见 [默认值与资源说明](doc/defaults-and-assets.md)。
+`workflow_dispatch` 只执行构建验证，不创建公开 Release。派生仓库构建时传 `--repository owner/repo`；CI 自动使用 `${{ github.repository }}`。
+
+## 性能设计
+
+设置常驻小型缓存，记录写入后才失效；平台探测在后台限频执行。音效播放后释放原生 Clip，动效随界面关闭停止。删除旧视频与媒体框架依赖，使用 jlink 精简运行时；更新下载与 ZIP 展开均使用固定缓冲区，不把整个包放入内存。
+
+JavaFX 图形、线程和原生库内存不计入 JVM 堆上限；实际占用随系统、分辨率和桌面环境变化，不承诺固定内存数字。
+
+## 贡献与反馈
+
+欢迎提交 [Issue](https://github.com/aevorineon/relax-reminder-tool/issues) 或 Pull Request。问题请附系统/CPU、应用版本、复现步骤；升级问题附 `updates/install.log`，发布前请检查日志不含个人路径。
+
+本项目基于 [lxwise/relax-reminder-tool](https://github.com/lxwise/relax-reminder-tool) 扩展，保留原作者关于信息。README 参考了开源 JavaFX 项目常见的功能、预览、安装、构建和贡献结构；[GemsFX](https://github.com/dlsc-software-consulting-gmbh/GemsFX) 和 [Star History](https://github.com/star-history/star-history) 提供了文档组织与图表嵌入参考。
+
+## Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=aevorineon/relax-reminder-tool&type=Date)](https://star-history.com/#aevorineon/relax-reminder-tool&Date)
+
+## License
+
+[Apache License 2.0](LICENSE)
