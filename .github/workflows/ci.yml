@@ -31,7 +31,7 @@ jobs:
         run: xvfb-run -a mvn -B -Dreminder.buildDirectory=target/ci test
       - name: Tests (Windows and macOS)
         if: runner.os != 'Linux'
-        run: mvn -B -Dreminder.buildDirectory=target/ci test
+        run: mvn -B "-Dreminder.buildDirectory=target/ci" test
       - name: Package portable application
         # Packaging rules are exercised separately before native tools are invoked.
         run: python scripts/test-packaging.py

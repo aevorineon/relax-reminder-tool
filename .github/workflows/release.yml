@@ -35,7 +35,7 @@ jobs:
         run: xvfb-run -a mvn -B -Dreminder.buildDirectory=target/verify test
       - name: Test on Windows and macOS
         if: runner.os != 'Linux'
-        run: mvn -B -Dreminder.buildDirectory=target/verify test
+        run: mvn -B "-Dreminder.buildDirectory=target/verify" test
       - name: Build ZIP and native installer
         run: python scripts/test-packaging.py
       - name: Test update replacement and rollback (Windows)

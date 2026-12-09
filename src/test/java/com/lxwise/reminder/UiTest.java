@@ -50,6 +50,8 @@ class UiTest {
     }
 
     static void snapshot(Stage stage, String name) throws Exception {
+        // A fresh CI checkout has no ignored target/v2 directory yet.
+        Files.createDirectories(Path.of("target/v2"));
         stage.getScene().getRoot().applyCss();
         stage.getScene().getRoot().layout();
         javax.imageio.ImageIO.write(
