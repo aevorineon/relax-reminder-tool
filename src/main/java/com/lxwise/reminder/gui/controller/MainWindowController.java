@@ -80,7 +80,7 @@ public final class MainWindowController {
                         StandardOpenOption.WRITE);
         lock = lockChannel.tryLock();
         if (lock == null) {
-            message("应用已经在运行，请从系统托盘打开。");
+            if (!Boolean.getBoolean("relax.autostart")) message("应用已经在运行，请从系统托盘打开。");
             lockChannel.close();
             Platform.exit();
             return;
@@ -93,6 +93,17 @@ public final class MainWindowController {
                                 "v2",
                                 "reminder.db"));
         store.recover();
+        if (!Boolean.getBoolean("relax.test")) {
+            // 保留系统中主动关闭的状态；仅修复仍存在的、指向旧安装路径的注册项。
+            Thread.startVirtualThread(() -> {
+                try { com.lxwise.reminder.utils.startup.StartupManager.current().refreshIfEnabled(); }
+                catch (Exception error) { System.err.println("Startup: " + error.getMessage()); }
+            });
+        }
+        if (Boolean.getBoolean("relax.autostart")) {
+            started = true;
+            paused = false;
+        }
         stage = s;
         s.getIcons()
                 .add(
@@ -439,7 +450,9 @@ public final class MainWindowController {
                         AboutWindow::showAboutWindow,
                         Platform::exit,
                         () -> root.getStyleClass().contains("dark"));
-        tray.init();
+        tray.init(() -> {
+            if (Boolean.getBoolean("relax.autostart")) stage.hide();
+        });
         Platform.setImplicitExit(!tray.supported());
     }
 

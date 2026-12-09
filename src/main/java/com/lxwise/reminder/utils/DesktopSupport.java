@@ -17,6 +17,6 @@ public final class DesktopSupport {
     }
 
     public static void startup(boolean enabled) throws Exception {
-        PlatformSupport.startup(enabled);
+        com.lxwise.reminder.utils.startup.StartupManager.current().setEnabled(enabled);
     }
 }

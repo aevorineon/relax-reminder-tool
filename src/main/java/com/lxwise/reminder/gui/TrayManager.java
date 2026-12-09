@@ -50,6 +50,11 @@ public final class TrayManager implements AutoCloseable {
     }
 
     public void init() {
+        init(() -> {});
+    }
+
+    /** 托盘创建成功后才允许自动启动时隐藏窗口；没有托盘的桌面仍显示主窗口。 */
+    public void init(Runnable onReady) {
         if (!SystemTray.isSupported()) return;
         SwingUtilities.invokeLater(() -> {
             try {
@@ -68,7 +73,10 @@ public final class TrayManager implements AutoCloseable {
                         });
                 SystemTray.getSystemTray().add(icon);
                 available = true;
-                Platform.runLater(() -> Platform.setImplicitExit(false));
+                Platform.runLater(() -> {
+                    Platform.setImplicitExit(false);
+                    onReady.run();
+                });
             } catch (Exception e) {
                 System.err.println("Tray: " + e.getMessage());
             }

@@ -46,6 +46,14 @@ public final class SettingsController {
         if (type.equals("bool")) {
             CheckBox b = new CheckBox();
             b.setSelected(Boolean.parseBoolean(setting(key, fallback)));
+            if (key.equals("startup")) {
+                var startup = com.lxwise.reminder.utils.startup.StartupManager.current();
+                b.setSelected(startup.isEnabled());
+                if (!b.isSelected() && !startup.canEnable()) {
+                    b.setDisable(true);
+                    b.setTooltip(new Tooltip("请在打包后的应用中设置登录启动"));
+                }
+            }
             c = b;
         } else if (type.equals("slider")) {
             Slider slider = new Slider(0, 100, Integer.parseInt(setting(key, fallback)));
@@ -86,7 +94,7 @@ public final class SettingsController {
                     case "mode" -> "选择适合你的提醒强度";
                     case "sound" -> "提醒时播放声音";
                     case "volume" -> "提示音播放音量";
-                    case "startup" -> "登录系统后自动运行";
+                    case "startup" -> "下次登录自动开始提醒，托盘可用时安静运行";
                     default -> "";
                 };
         VBox caption = new VBox(6, new Label(title), label(help, "small"));
@@ -250,8 +258,7 @@ public final class SettingsController {
             }
             if ("本地文件".equals(values.get("soundChoice")))
                 SoundPlayer.validate(java.nio.file.Path.of(values.get("soundFile")));
-            if (values.containsKey("startup")
-                    && !values.get("startup").equals(setting("startup", "false")))
+            if (values.containsKey("startup"))
                 DesktopSupport.startup(Boolean.parseBoolean(values.get("startup")));
             store.putAll(values);
             onSaved.run();

@@ -18,7 +18,7 @@ public final class AppInfo {
     private AppInfo() {}
 
     public static String version() {
-        return VALUES.getProperty("version", "2.1.0");
+        return VALUES.getProperty("version", "2.1.1");
     }
 
     public static String repository() {

@@ -52,7 +52,7 @@ ZIP 需完整解压。Windows 运行 `RelaxReminder2/RelaxReminder2.exe`；macOS
 | 能力 | Windows | macOS | Linux |
 | --- | --- | --- | --- |
 | 基础提醒、双主题、记录、统计、提示音 | 支持 | 支持 | 支持 |
-| 登录启动 | 用户启动项 | LaunchAgent | XDG autostart |
+| 登录启动 | 当前用户 Run 注册表项 | 用户 LaunchAgent | XDG autostart |
 | 全屏/空闲探测 | 原生 API | CoreGraphics | X11 工具可用时支持 |
 | 自动升级 | 可写应用目录 | 可写应用目录 | 可写应用目录 |
 | 托盘 | 系统托盘 | 系统状态栏可用时 | 依赖桌面托盘支持 |
@@ -89,15 +89,25 @@ Linux X11 可安装 `x11-utils` 和 `xprintidle`；Wayland 不提供统一的跨
 
 ## 开发
 
-需要 **JDK 25、Maven 3.9+、Python 3.11+**。日常运行无需安装 Python；应用依赖不包含 Python 包。
+需要 **JDK 25、Maven 3.9+**。构建、校验与发布只使用 Java、Maven 及系统原生工具。
 
 ```sh
 mvn test
 mvn javafx:run
-python scripts/package.py --build-name local-release
+mvn "-Dreminder.buildDirectory=target/local-release" jfx:package exec:exec@distribution exec:exec@smoke
 ```
 
-Linux 无桌面 CI 使用 `xvfb-run -a mvn test`。每次打包使用新的目录，避免覆盖运行中的程序。`--native` 同时创建 MSI/DMG/DEB；Windows 需 WiX，Linux DEB 需 fakeroot。Windows 原入口仍可用：
+原生应用由与 1.0 相同的 [`io.github.lxwise:jfx-maven-plugin`](https://github.com/aevorineon/jfx-maven-plugin) 构建，使用 `1.1.1` 以支持 `addModules` / `jlinkOptions` 精简运行时。`jfx:package` 已包含 Maven `package` 生命周期，无需在前面再次运行 `package` 或 `test`。
+
+`distribution` 将插件产物整理为固定的 `dist/RelaxReminder2`（macOS 为 `.app`），生成升级 ZIP 与分平台校验信息；`smoke` 验证自带运行时的普通启动和登录启动。输出位于所选构建目录的 `release/` 下，构建工具不进入应用 JAR。
+
+需要 MSI / DMG / DEB 时，在构建并检查应用镜像后执行：
+
+```sh
+mvn "-Dreminder.buildDirectory=target/local-release" exec:exec@installer
+```
+
+安装器复用插件已经构建并裁剪的应用镜像，不会重新生成第二份运行时。Windows 需 WiX，Linux DEB 需 fakeroot。Linux 无桌面环境使用 `xvfb-run -a` 包裹包含测试或 `smoke` 的命令；开发与 CI 的登录启动测试还需 `desktop-file-utils`、`libglib2.0-bin`。每次打包使用新的目录，避免覆盖运行中的程序。Windows 原入口仍可用：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/package-windows.ps1
@@ -115,20 +125,30 @@ src/main/java/com/lxwise/reminder/
   model/             设置默认值、记录、日期范围
   update/            版本、下载校验、升级助手调度
   utils/             平台适配、消息、交互动效、提示音
+    startup/         当前用户的跨平台登录启动注册
 src/main/resources/  FXML、CSS、SQL、音效、图标、升级助手
-scripts/            三平台打包、发布清单与开发资源生成
+src/build/java/      JDK 构建辅助工具（产物整理、校验与启动检查）
+scripts/            Windows 打包入口与系统升级脚本测试
 .github/workflows/  四构建环境 CI、聚合发布
 ```
 
 ### 发布
 
-CI/Release 的矩阵结构参考 `network-port-tools`，在 Windows x64、Linux x64、macOS Intel / Apple Silicon 上原生构建。只有全部平台成功后才汇总更新清单。
+CI/Release 共用 `desktop-build.yml`，在 Windows x64、Linux x64、macOS Intel / Apple Silicon 上原生构建。CI 自动取消同一分支的过期构建；Release 额外生成安装器，只有全部平台成功后才汇总更新清单。上传完成前保持 Release 为草稿，不覆盖已公开版本。
 
 1. 修改 `pom.xml` 版本为稳定的 `x.y.z`，运行测试并更新说明。
-2. 推送匹配的标签，例如 `v2.1.0`；标签必须与包内版本一致。
+2. 推送匹配的标签，例如 `v2.1.1`；标签必须与包内版本一致。
 3. Release 工作流上传 ZIP、原生安装包、`update.properties` 与 `SHA256SUMS`。
 
-`workflow_dispatch` 只执行构建验证，不创建公开 Release。派生仓库构建时传 `--repository owner/repo`；CI 自动使用 `${{ github.repository }}`。
+`workflow_dispatch` 在分支上只执行构建验证，不创建公开 Release。派生仓库构建时传 `"-Dgithub.repository=owner/repo"`；CI 自动使用 `${{ github.repository }}`。
+
+### 登录启动
+
+在打包后的应用高级设置中启用，下一次登录自动开始提醒。托盘创建成功后隐藏主窗口；系统没有托盘时保留主窗口，避免程序无法找回。开发模式不注册临时类路径。
+
+Windows 使用当前用户的 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，不经过命令行脚本，支持中文、空格和特殊字符路径，并迁移旧版 CMD 启动项。macOS 使用 `~/Library/LaunchAgents/com.relaxreminder.app.plist`，限定图形登录会话，不设置退出后自动重启。Linux 使用 `$XDG_CONFIG_HOME/autostart`，变量为空或不是绝对路径时回退到 `~/.config/autostart`，遵循 Desktop Entry 的双层转义规则。
+
+取消选项会删除本应用的用户级启动项，无需管理员权限。移动应用后重新打开会更新仍存在的启动项；用户在系统中删除的启动项不会自动重建。Windows 任务管理器、macOS 登录项或 Linux 桌面的禁用策略仍由系统管理；设置页显示本应用的注册状态，不能替代系统的运行许可。
 
 ## 性能设计
 

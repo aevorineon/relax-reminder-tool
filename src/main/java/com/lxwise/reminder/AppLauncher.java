@@ -2,6 +2,8 @@ package com.lxwise.reminder;
 
 public final class AppLauncher {
     public static void main(String[] args) {
+        if (java.util.Arrays.asList(args).contains("--autostart"))
+            System.setProperty("relax.autostart", "true");
         if (java.util.Arrays.asList(args).contains("--smoke-test")) {
             System.setProperty("relax.test", "true");
             System.setProperty("relax.smoke", "true");

@@ -2,8 +2,6 @@ package com.lxwise.reminder.utils;
 
 import com.sun.jna.platform.win32.*;
 
-import java.nio.file.*;
-import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** 平台能力探测在后台执行；缺少 X11 工具或 Wayland 权限时退化为普通提醒。 */
@@ -96,90 +94,4 @@ public final class PlatformSupport {
         }
     }
 
-    /** 只修改当前用户的登录启动项；不写系统目录、不请求管理员权限。 */
-    public static void startup(boolean enabled) throws Exception {
-        String packaged = System.getProperty("jpackage.app-path");
-        List<String> command =
-                packaged == null
-                        ? List.of(
-                                Path.of(
-                                                System.getProperty("java.home"),
-                                                "bin",
-                                                windows() ? "javaw.exe" : "java")
-                                        .toString(),
-                                "-cp",
-                                System.getProperty("java.class.path"),
-                                "com.lxwise.reminder.AppLauncher")
-                        : List.of(packaged);
-        Path target;
-        String content;
-        if (windows()) {
-            target =
-                    Path.of(
-                            System.getenv("APPDATA"),
-                            "Microsoft",
-                            "Windows",
-                            "Start Menu",
-                            "Programs",
-                            "Startup",
-                            "RelaxReminder2.cmd");
-            content =
-                    "@echo off\r\nstart \"\" "
-                            + String.join(
-                                    " ",
-                                    command.stream()
-                                            .map(s -> "\"" + s.replace("%", "%%") + "\"")
-                                            .toList())
-                            + "\r\n";
-        } else if (mac()) {
-            target =
-                    Path.of(
-                            System.getProperty("user.home"),
-                            "Library",
-                            "LaunchAgents",
-                            "com.relaxreminder.app.plist");
-            content =
-                    "<?xml version=\"1.0\"?><plist"
-                        + " version=\"1.0\"><dict><key>Label</key><string>com.relaxreminder.app</string><key>ProgramArguments</key><array>"
-                            + String.join(
-                                    "",
-                                    command.stream()
-                                            .map(s -> "<string>" + xml(s) + "</string>")
-                                            .toList())
-                            + "</array><key>RunAtLoad</key><true/></dict></plist>";
-        } else {
-            String config = System.getenv("XDG_CONFIG_HOME");
-            target =
-                    (config == null
-                                    ? Path.of(System.getProperty("user.home"), ".config")
-                                    : Path.of(config))
-                            .resolve("autostart/relax-reminder.desktop");
-            content =
-                    "[Desktop Entry]\nType=Application\nName=Relax Reminder\nTerminal=false\nExec="
-                            + String.join(
-                                    " ",
-                                    command.stream()
-                                            .map(s ->
-                                                    "\""
-                                                            + s.replace("\\", "\\\\")
-                                                                    .replace("\"", "\\\"")
-                                                                    .replace("%", "%%")
-                                                            + "\"")
-                                            .toList())
-                            + "\n";
-        }
-        if (!enabled) {
-            Files.deleteIfExists(target);
-            return;
-        }
-        Files.createDirectories(target.getParent());
-        Files.writeString(target, content);
-    }
-
-    private static String xml(String s) {
-        return s.replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;");
-    }
 }
