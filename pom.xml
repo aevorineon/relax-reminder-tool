@@ -14,6 +14,7 @@
         <maven.compiler.source>25</maven.compiler.source>
         <maven.compiler.target>25</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <reminder.buildDirectory>${project.basedir}/target/v2</reminder.buildDirectory>
         <javafx.version>25.0.1</javafx.version>
 		<ikonli-javafx.version>12.3.1</ikonli-javafx.version>
 		<atlantafx.version>2.1.0</atlantafx.version>
@@ -56,7 +57,7 @@
         
     </dependencies>
     <build>
-<directory>${project.basedir}/target/v2</directory>
+<directory>${reminder.buildDirectory}</directory>
         <finalName>relax-reminder-tool</finalName>
         <plugins><plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.5.2</version></plugin><plugin><groupId>org.openjfx</groupId><artifactId>javafx-maven-plugin</artifactId><version>0.0.8</version><configuration><mainClass>com.lxwise.reminder.AppLauncher</mainClass></configuration></plugin>
             <plugin>
