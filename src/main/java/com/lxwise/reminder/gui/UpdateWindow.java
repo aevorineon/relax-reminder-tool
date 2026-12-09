@@ -153,6 +153,7 @@ public final class UpdateWindow {
                                                                             staged)))
                                                                 throw new java.io.IOException(
                                                                         "升级包缺少可执行入口");
+                                                            UpdateService.validateStagedVersion(staged, update.version());
                                                             Files.deleteIfExists(archive);
                                                             Platform.runLater(() -> {
                                                                 state.setText(
@@ -165,7 +166,8 @@ public final class UpdateWindow {
                                                                                 .launchInstaller(
                                                                                         staged,
                                                                                         target,
-                                                                                        cache);
+                                                                                        cache,
+                                                                                        update.version());
                                                                         installing[0] = true;
                                                                         Platform.exit();
                                                                     } catch (Exception error) {

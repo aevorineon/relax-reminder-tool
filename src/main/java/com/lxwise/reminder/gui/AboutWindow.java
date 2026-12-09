@@ -12,8 +12,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.image.ImageView;
-import javafx.scene.input.Clipboard;
-import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
@@ -189,10 +187,10 @@ public class AboutWindow {
         avatar.setClip(clip);
         avatar.setStyle("-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.2), 6, 0.4, 0, 2);");
 
-        Label name = new Label("lxwise");
+        Label name = new Label("aevorineon");
         name.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
 
-        Label desc = new Label("全栈开发者 / Java & Flutter爱好者 / Javafx开源社区贡献者");
+        Label desc = new Label("久坐小助手 · JavaFX 开源桌面应用");
         desc.setWrapText(true);
         desc.setMaxWidth(260);
         desc.getStyleClass().add("small");
@@ -201,13 +199,10 @@ public class AboutWindow {
         HBox top = new HBox(12, avatar, infoBox);
         top.setAlignment(Pos.CENTER_LEFT);
 
-        Hyperlink github = createLink("GitHub", "https://github.com/lxwise");
-        Hyperlink gitee = createLink("Gitee", "https://gitee.com/lxwise");
-        Hyperlink csdn = createLink("CSDN", "https://blog.csdn.net/qq_41940721");
-        Hyperlink qq = createCopyLink("QQ", "1444073716");
-        Hyperlink email = createCopyLink("Email", "1444073716@qq.com");
+        Hyperlink github = createLink("GitHub", "https://github.com/aevorineon/");
+        Hyperlink gitee = createLink("Gitee", "https://gitee.com/aevorineon");
 
-        FlowPane links = new FlowPane(10, 8, github, gitee, csdn, qq, email);
+        FlowPane links = new FlowPane(10, 8, github, gitee);
         links.setPrefWrapLength(360);
 
         VBox box = new VBox(10, title, top, links);
@@ -223,6 +218,8 @@ public class AboutWindow {
      */
     private static Hyperlink createLink(String text, String url) {
         Hyperlink link = new Hyperlink(text);
+        link.setAccessibleHelp(url);
+        link.setTooltip(new javafx.scene.control.Tooltip(url));
         link.getStyleClass().add("win11-link");
         link.setOnAction(e -> {
             try {
@@ -234,22 +231,4 @@ public class AboutWindow {
         return link;
     }
 
-    /**
-     * 创建复制链接
-     *
-     * @param text
-     * @param value
-     * @return
-     */
-    private static Hyperlink createCopyLink(String text, String value) {
-        Hyperlink link = new Hyperlink(text);
-        link.getStyleClass().add("win11-link");
-        link.setOnAction(e -> {
-            ClipboardContent content = new ClipboardContent();
-            content.putString(value);
-            Clipboard.getSystemClipboard().setContent(content);
-            link.setText(text + " · 已复制");
-        });
-        return link;
-    }
 }

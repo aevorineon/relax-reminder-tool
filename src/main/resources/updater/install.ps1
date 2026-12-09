@@ -1,5 +1,9 @@
-﻿param([int]$OldProcessId, [string]$Target, [string]$Staged, [string]$Executable, [string]$Receipt, [string]$Token)
+﻿param([int]$OldProcessId, [string]$Target, [string]$Staged, [string]$Executable, [string]$Receipt, [string]$Token, [string]$ExpectedVersion = '')
 $ErrorActionPreference = 'Stop'
+# 兼容旧调用方：同时切换 PowerShell 提供程序目录和 Win32 进程工作目录，释放旧应用目录。
+$cacheDirectory = [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($Receipt))
+Set-Location -LiteralPath $cacheDirectory
+[Environment]::CurrentDirectory = $cacheDirectory
 # 所有目录来自已校验的本地清单；严格限制到同一父目录的 RelaxReminder2 应用。
 $Target = [IO.Path]::GetFullPath($Target)
 $Staged = [IO.Path]::GetFullPath($Staged)
@@ -25,9 +29,18 @@ try {
     }
     Move-Item -LiteralPath $Staged -Destination $Target
     $replaced = $true
-    $newProcess = Start-Process -FilePath $Executable -ArgumentList @('--update-token', $Token) -PassThru
+    $newProcess = Start-Process -FilePath $Executable -ArgumentList @('--update-token', $Token) -WorkingDirectory $cacheDirectory -PassThru
+    $startupError = 'New version did not report readiness'
     for ($attempt=0; $attempt -lt 60; $attempt++) {
-        if (Test-Path -LiteralPath $Receipt) { exit 0 }
+        if (Test-Path -LiteralPath $Receipt) {
+            $actual = [IO.File]::ReadAllText($Receipt).Trim()
+            if (!$ExpectedVersion -or $actual -eq ('ready:' + $ExpectedVersion)) {
+                Write-Output ('Installed and started version ' + $ExpectedVersion)
+                exit 0
+            }
+            $startupError = 'Unexpected startup receipt: ' + $actual
+            break
+        }
         Start-Sleep -Milliseconds 500
     }
     # 只终止本助手启动的进程及其直接子进程，不按进程名称批量终止。
@@ -37,15 +50,15 @@ try {
         }
     }
     Stop-Process -Id $newProcess.Id -ErrorAction SilentlyContinue
-    throw 'New version did not report readiness'
+    throw $startupError
 } catch {
     $reason = $_
     if ($replaced -and (Test-Path -LiteralPath $Target)) { Move-Item -LiteralPath $Target -Destination $failed }
     if ((Test-Path -LiteralPath $backup) -and !(Test-Path -LiteralPath $Target)) {
         Move-Item -LiteralPath $backup -Destination $Target
-        Start-Process -FilePath $Executable
+        Start-Process -FilePath $Executable -ArgumentList '--update-failed' -WorkingDirectory $cacheDirectory
     } elseif (!$replaced -and (Test-Path -LiteralPath $Executable)) {
-        Start-Process -FilePath $Executable
+        Start-Process -FilePath $Executable -ArgumentList '--update-failed' -WorkingDirectory $cacheDirectory
     }
     throw $reason
 }

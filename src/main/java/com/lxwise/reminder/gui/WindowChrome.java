@@ -32,7 +32,22 @@ public final class WindowChrome {
         menu.setOnAction(e -> {
             options.getStyleClass().remove("dark");
             if (design.getStyleClass().contains("dark")) options.getStyleClass().add("dark");
+            // Popup 有独立 Scene，不能只依赖 owner 的样式表或 Control 的 styleClass。
+            Scene popup = options.getScene();
+            popup.getStylesheets().setAll(WindowChrome.class.getResource(
+                    "/com/lxwise/reminder/css/style.css").toExternalForm());
+            Parent popupRoot = popup.getRoot();
+            if (!popupRoot.getStyleClass().contains("app")) popupRoot.getStyleClass().add("app");
+            popupRoot.getStyleClass().remove("dark");
+            if (design.getStyleClass().contains("dark")) popupRoot.getStyleClass().add("dark");
             options.show(menu, Side.BOTTOM, 0, 0);
+            // ContextMenuContent 首次建皮肤时复制了 app 类，后续主题变化不会自动同步。
+            // 它自身的浅色变量会遮住外层深色背景，所以需要同时更新实际内容节点。
+            for (Node node : popupRoot.lookupAll(".app")) {
+                node.getStyleClass().remove("dark");
+                if (design.getStyleClass().contains("dark")) node.getStyleClass().add("dark");
+            }
+            popupRoot.applyCss();
         });
         min.setOnAction(e -> stage.setIconified(true));
         exit.setOnAction(e -> close.run());

@@ -1,6 +1,7 @@
 @import "themes.css";
 .label { -fx-text-fill:-ink; }
-.sidebar { -fx-background-color:-surface; -fx-padding:30 18 24 18; -fx-border-color:transparent -line transparent transparent; -fx-border-width:1; -fx-spacing:8; }
+/* 两条窗口导航区域共用 chrome 色，避免浅色主题出现纯白/灰蓝的明显拼接。 */
+.sidebar { -fx-background-color:-chrome; -fx-padding:30 18 24 18; -fx-border-color:transparent -line transparent transparent; -fx-border-width:1; -fx-spacing:8; }
 .brand { -fx-font-size:19px; -fx-font-weight:bold; -fx-padding:0 10 30 10; }
 .sidebar-note { -fx-font-size:12px; -fx-text-fill:-muted; -fx-line-spacing:7; -fx-padding:18 10 0 10; }
 .page-header { -fx-padding:0 0 6 0; }
@@ -43,24 +44,20 @@
 .nav-button.active .nav-icon { -fx-stroke:-brand; }
 .button.link-button,.button.link-button:hover { -fx-background-color:transparent; -fx-border-color:transparent; -fx-text-fill:-brand; -fx-padding:4 0; }
 .field { -fx-padding:16 0; -fx-border-color:transparent transparent -line transparent; }
-.text-field,.combo-box-base,.spinner,.date-picker { -fx-background-color:-control; -fx-background-radius:7; -fx-border-color:-line; -fx-border-radius:7; -fx-border-width:1; -fx-pref-height:42; -fx-text-fill:-ink; }
+/* 表单：输入框、下拉列表与开关共用语义色，不保留旧版原生日历/微调框样式。 */
+.text-field,.combo-box-base { -fx-background-color:-control; -fx-background-radius:7; -fx-border-color:-line; -fx-border-radius:7; -fx-border-width:1; -fx-pref-height:42; -fx-text-fill:-ink; }
 .text-field { -fx-padding:10 12; -fx-prompt-text-fill:-muted; -fx-highlight-fill:-brand; -fx-highlight-text-fill:-on-brand; }
-.text-field:focused,.combo-box-base:focused,.date-picker:focused,.spinner:focused { -fx-border-color:-brand; }
-.combo-box-base:hover,.spinner:hover { -fx-background-color:-hover; }
+.text-field:focused,.combo-box-base:focused { -fx-border-color:-brand; }
+.combo-box-base:hover { -fx-background-color:-hover; }
 .combo-box .list-cell { -fx-background-color:transparent; -fx-text-fill:-ink; -fx-padding:8 12; }
 .combo-box-popup .list-view { -fx-background-color:-surface; -fx-border-color:-line; -fx-background-insets:0; }
 .combo-box-popup .list-cell { -fx-background-color:-surface; -fx-text-fill:-ink; -fx-padding:10 12; }
 .combo-box-popup .list-cell:hover,.combo-box-popup .list-cell:filled:selected { -fx-background-color:-soft; -fx-text-fill:-brand; }
 .arrow { -fx-background-color:-muted; }
 .check-box { -fx-text-fill:-ink; -fx-cursor:hand; }
-.check-box .box { -fx-background-color:-control; -fx-border-color:-line; -fx-border-radius:4; -fx-background-radius:4; -fx-padding:6; }
+.check-box .box { -fx-border-color:-line; }
 .check-box:hover .box { -fx-border-color:-brand; }
 .check-box:selected .box { -fx-background-color:-brand; -fx-border-color:-brand; }
-.check-box:selected .mark { -fx-background-color:-on-brand; }
-.spinner .text-field,.date-picker .text-field { -fx-background-color:transparent; -fx-border-width:0; }
-.spinner .increment-arrow-button,.spinner .decrement-arrow-button,.date-picker .arrow-button { -fx-background-color:-control; }
-.spinner .increment-arrow-button:hover,.spinner .decrement-arrow-button:hover,.date-picker .arrow-button:hover { -fx-background-color:-hover; }
-.spinner .increment-arrow,.spinner .decrement-arrow { -fx-background-color:-ink; }
 .progress-bar { -fx-pref-height:6; -fx-min-height:6; -fx-max-height:6; -fx-background-color:transparent; }
 .progress-bar .track { -fx-background-color:-soft; -fx-background-radius:5; -fx-background-insets:0; }
 .progress-bar .bar { -fx-background-color:-brand; -fx-background-radius:5; -fx-background-insets:0; -fx-padding:3; }
@@ -78,7 +75,7 @@
 .table-row-cell:filled:hover { -fx-background-color:-hover; }
 .table-row-cell:filled:selected { -fx-background-color:-soft; }
 .table-row-cell:filled:selected .table-cell { -fx-text-fill:-brand; }
-.chart { -fx-pref-height:340; -fx-padding:16; -fx-background-color:-surface; }
+.chart { -fx-background-color:-surface; }
 .chart-title { -fx-text-fill:-ink; -fx-font-size:16px; }
 .chart-plot-background { -fx-background-color:-surface; }
 .chart-horizontal-grid-lines,.chart-vertical-grid-lines { -fx-stroke:-line; }
@@ -87,10 +84,6 @@
 .chart-line-symbol { -fx-background-color:-brand,-surface; }
 .axis { -fx-tick-label-fill:-muted; }
 .axis .axis-label { -fx-text-fill:-muted; }
-.date-picker-popup { -fx-background-color:-surface; -fx-border-color:-line; }
-.date-picker-popup>.month-year-pane { -fx-background-color:-soft; }
-.date-picker-popup .day-cell { -fx-background-color:-surface; -fx-text-fill:-ink; }
-.date-picker-popup .day-cell:hover,.date-picker-popup .selected { -fx-background-color:-soft; -fx-text-fill:-brand; }
 
 /* Toggle controls use the same quiet on/off language as the prototypes. */
 .check-box .box { -fx-min-width:38; -fx-pref-width:38; -fx-min-height:22; -fx-pref-height:22; -fx-padding:3 10; -fx-background-radius:12; -fx-border-radius:12; -fx-background-color:-line; }
@@ -112,26 +105,23 @@
 .axis-tick-mark,.axis-minor-tick-mark { -fx-stroke:transparent; }
 .timeline-connector { -fx-background-color:-line; }
 
-.window-bar { -fx-background-color:-canvas; -fx-padding:0 12 0 22; -fx-pref-height:42; -fx-min-height:42; -fx-border-color:transparent transparent -line transparent; }
+.window-bar { -fx-background-color:-chrome; -fx-padding:0 12 0 22; -fx-pref-height:42; -fx-min-height:42; -fx-border-color:transparent transparent -line transparent; }
 .window-bar .button { -fx-background-color:transparent; -fx-border-color:transparent; -fx-min-height:32; -fx-padding:2 14; -fx-font-size:18px; -fx-background-radius:5; }
 .window-bar .button:hover { -fx-background-color:-hover; -fx-text-fill:-ink; }
 .window-bar .window-close:hover { -fx-background-color:#b42332; -fx-text-fill:#ffffff; }
 .theme-toggle { -fx-font-size:20px; -fx-background-radius:24; -fx-padding:6 18; }
 .calendar { -fx-padding:18; -fx-background-color:-surface; -fx-background-radius:12; -fx-border-color:-line; -fx-border-radius:12; }
 .calendar .calendar-day { -fx-min-width:36; -fx-pref-width:36; -fx-min-height:36; -fx-pref-height:36; -fx-padding:2; -fx-border-color:transparent; }
-.tray-menu { -fx-padding:8; -fx-background-color:-surface; }
-.tray-menu .button { -fx-alignment:center-left; -fx-min-height:42; -fx-border-color:transparent; }
+.tray-menu { -fx-background-color:-surface; }
+.tray-menu .button { -fx-alignment:center-left; -fx-border-color:transparent; }
 .context-menu { -fx-background-color:-surface; -fx-border-color:-line; -fx-padding:6; }
 .menu-item { -fx-padding:10 18; -fx-background-color:-surface; }
 .menu-item .label { -fx-text-fill:-ink; }
 .menu-item:focused { -fx-background-color:-soft; }
 .menu-item:focused .label { -fx-text-fill:-brand; }
 .table-view .scroll-bar { -fx-max-width:0; -fx-pref-width:0; -fx-max-height:0; -fx-pref-height:0; -fx-opacity:0; }
-.reminder-surface { -fx-background-color:-canvas; -fx-border-color:-line; -fx-border-width:1; }
 .reminder-card { -fx-padding:32; -fx-background-color:-surface; -fx-background-radius:16; -fx-border-color:-line; -fx-border-radius:16; }
-.fullscreen-surface { -fx-background-color:-canvas; }
 .notification-surface .reminder-card { -fx-padding:18; -fx-background-radius:10; }
-.notification-surface { -fx-padding:12; }
 .notification-surface .button { -fx-padding:8 14; }
 
 .button.theme-toggle { -fx-padding:3; -fx-background-radius:24; -fx-border-radius:24; -fx-background-color:-control; }

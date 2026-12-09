@@ -72,6 +72,10 @@ class EnhancementsTest {
                 Files.copy(input, file);
             }
             assertDoesNotThrow(() -> SoundPlayer.validate(file));
+            try (var audio = javax.sound.sampled.AudioSystem.getAudioInputStream(file.toFile())) {
+                double seconds = audio.getFrameLength() / audio.getFormat().getFrameRate();
+                assertTrue(seconds >= 9.8 && seconds <= 11.0, resource + " duration=" + seconds);
+            }
         }
         Path invalid = temp.resolve("bad.wav");
         Files.writeString(invalid, "not audio");

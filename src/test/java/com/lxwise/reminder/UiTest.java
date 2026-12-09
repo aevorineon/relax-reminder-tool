@@ -105,6 +105,25 @@ class UiTest {
                     if (!stage.getScene().getRoot().lookup(".app").getStyleClass().contains("dark")
                             == name.startsWith("B")) theme.fire();
                     String prefix = name.startsWith("A") ? "theme-a" : "theme-b";
+                    assertEquals(background(stage.getScene().getRoot().lookup(".sidebar")),
+                            background(stage.getScene().getRoot().lookup(".window-bar")), "Navigation chrome must share one theme colour");
+                    Button appMenu = (Button) stage.getScene().getRoot().lookupAll(".button").stream()
+                            .filter(n -> n instanceof Button b && "应用菜单".equals(b.getAccessibleText())).findFirst().orElseThrow();
+                    appMenu.fire();
+                    ContextMenu options = (ContextMenu) javafx.stage.Window.getWindows().stream()
+                            .filter(w -> w instanceof ContextMenu c && c.isShowing()).findFirst().orElseThrow();
+                    options.getScene().getRoot().applyCss();
+                    options.getScene().getRoot().layout();
+                    Node menuSurface = options.getScene().getRoot().lookup(".context-menu");
+                    if (name.startsWith("B"))
+                        assertTrue(luminance(background(menuSurface)) < .15, "Dark toolbar menu must have a dark background: " + background(menuSurface));
+                    if (name.startsWith("B")) {
+                        for (Node item : options.getScene().getRoot().lookupAll(".menu-item"))
+                            assertTrue(luminance(background(item)) < .15, "Dark menu item must not cover its popup with white: " + background(item));
+                    }
+                    javax.imageio.ImageIO.write(javafx.embed.swing.SwingFXUtils.fromFXImage(options.getScene().snapshot(null), null),
+                            "png", new java.io.File("target/v2/" + prefix + "-toolbar-menu.png"));
+                    options.hide();
                     for (String page : new String[] {"今日概览", "基础设置", "高级设置", "提醒记录", "数据统计"}) {
                         find(stage, page).fire();
                         stage.getScene().getRoot().applyCss();
@@ -266,7 +285,9 @@ class UiTest {
                 assertTrue(
                         about.getScene().getRoot().lookupAll(".label").stream()
                                 .anyMatch(
-                                        n -> n instanceof Label l && l.getText().equals("lxwise")));
+                                        n -> n instanceof Label l && l.getText().equals("aevorineon")));
+                assertTrue(about.getScene().getRoot().lookupAll(".hyperlink").stream().allMatch(n ->
+                        java.util.Set.of("https://github.com/aevorineon/", "https://gitee.com/aevorineon").contains(n.getAccessibleHelp())));
                 about.getScene().getRoot().lookup(".win11-dialog-card").setOpacity(1);
                 about.getScene().getRoot().lookup(".win11-dialog-card").setScaleX(1);
                 about.getScene().getRoot().lookup(".win11-dialog-card").setScaleY(1);

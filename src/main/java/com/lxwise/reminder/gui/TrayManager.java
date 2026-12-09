@@ -17,6 +17,7 @@ import javax.swing.*;
 public final class TrayManager implements AutoCloseable {
     private TrayIcon icon;
     private volatile boolean available;
+    private String tooltip;
     private JWindow menu;
     private JFXPanel panel;
     private final Runnable start, pause, settings, about, exit;
@@ -189,17 +190,13 @@ public final class TrayManager implements AutoCloseable {
     }
 
     public void updateTooltip(String phase, int seconds, boolean paused) {
+        if (!available) return;
+        String next = "久坐小助手 " + com.lxwise.reminder.update.AppInfo.version() + "\n" + phase + "\n"
+                + (paused ? "已暂停" : "剩余 %02d:%02d".formatted(seconds / 60, seconds % 60));
+        if (next.equals(tooltip)) return;
+        tooltip = next;
         SwingUtilities.invokeLater(() -> {
-            if (icon != null)
-                icon.setToolTip(
-                        "久坐小助手 "
-                                + com.lxwise.reminder.update.AppInfo.version()
-                                + "\n"
-                                + phase
-                                + "\n"
-                                + (paused
-                                        ? "已暂停"
-                                        : "剩余 %02d:%02d".formatted(seconds / 60, seconds % 60)));
+            if (icon != null) icon.setToolTip(next);
         });
     }
 

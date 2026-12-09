@@ -27,7 +27,7 @@
 - **尊重专注**：工作时段、工作日/周末、午休免打扰、离开重置、全屏暂缓、临近提醒合并。
 - **三种提醒**：可拖动轻量卡片、全屏覆盖、右下角通知；多屏时提示卡片仍位于主屏中心。
 - **双主题**：太阳/月亮切换，自绘圆角窗口、菜单、日历、提示与升级界面。
-- **轻缓提示音**：三段约 4—5 秒的原创和弦，本地 WAV/AIFF/AU、试听和音量滑块。
+- **轻缓提示音**：三段约 10 秒的原创和弦，本地 WAV/AIFF/AU、试听和音量滑块。
 - **真实数据**：日期范围搜索、分页、CSV 导出；活动、饮水、完成率、休息时长、达标天数与延后/跳过统计。
 - **托盘与登录启动**：托盘开始、暂停、设置、关于、退出；只修改当前用户的启动项。
 - **更新与恢复**：GitHub Release 检查、进度、SHA-256 校验、安装重启和启动失败回滚。
@@ -76,8 +76,8 @@ Linux X11 可安装 `x11-utils` 和 `xprintidle`；Wayland 不提供统一的跨
 1. 应用读取当前仓库稳定 Release 中的 `update.properties`，仅接受更高的 `x.y.z` 版本。
 2. 下载对应系统及架构的 ZIP，流式检查大小与 SHA-256；不从任意第三方 URL 下载。
 3. 校验后展开到应用旁的独立临时目录，拒绝越界路径、重复文件和超限内容。
-4. 点击“安装并重启”后，独立助手等待旧进程退出，将旧目录备份，再替换、启动新版本。
-5. 新版本启动后写入就绪回执。没有回执时助手恢复旧目录并重启；备份保留便于排查。
+4. 点击“安装并重启”后，助手在应用目录之外等待旧进程退出，将旧目录备份，再替换、启动新版本；不会继承并占住待替换目录。
+5. 同时校验包内实际版本和新进程回执中的版本。回执缺失或版本不符时恢复旧目录并提示失败；备份保留便于排查。
 
 更新不移动数据库。开发运行、被改名的应用根目录或无写权限的系统安装目录不会自动替换。`SHA256SUMS` 用于下载完整性检查，不等同于发布者代码签名。首次稳定 Release 需要包含四个平台包和更新清单；旧发布没有清单时应用显示无可用更新。
 
@@ -94,24 +94,22 @@ Linux X11 可安装 `x11-utils` 和 `xprintidle`；Wayland 不提供统一的跨
 ```sh
 mvn test
 mvn javafx:run
-mvn "-Dreminder.buildDirectory=target/local-release" jfx:package exec:exec@distribution exec:exec@smoke
+mvn clean jfx:package exec:exec@distribution exec:exec@smoke
 ```
 
-原生应用由与 1.0 相同的 [`io.github.lxwise:jfx-maven-plugin`](https://github.com/aevorineon/jfx-maven-plugin) 构建，使用 `1.1.1` 以支持 `addModules` / `jlinkOptions` 精简运行时。`jfx:package` 已包含 Maven `package` 生命周期，无需在前面再次运行 `package` 或 `test`。
+原生应用由 [`io.github.lxwise:jfx-maven-plugin`](https://github.com/aevorineon/jfx-maven-plugin) 构建，使用 `1.1.1`，通过 `addModules` / `jlinkOptions` 精简运行时。`jfx:package` 已包含 Maven `package` 生命周期，无需在前面再次运行 `package` 或 `test`。
 
 `distribution` 将插件产物整理为固定的 `dist/RelaxReminder2`（macOS 为 `.app`），生成升级 ZIP 与分平台校验信息；`smoke` 验证自带运行时的普通启动和登录启动。输出位于所选构建目录的 `release/` 下，构建工具不进入应用 JAR。
 
 需要 MSI / DMG / DEB 时，在构建并检查应用镜像后执行：
 
 ```sh
-mvn "-Dreminder.buildDirectory=target/local-release" exec:exec@installer
+mvn exec:exec@installer
 ```
 
-安装器复用插件已经构建并裁剪的应用镜像，不会重新生成第二份运行时。Windows 需 WiX，Linux DEB 需 fakeroot。Linux 无桌面环境使用 `xvfb-run -a` 包裹包含测试或 `smoke` 的命令；开发与 CI 的登录启动测试还需 `desktop-file-utils`、`libglib2.0-bin`。每次打包使用新的目录，避免覆盖运行中的程序。Windows 原入口仍可用：
+安装器复用插件已经构建并裁剪的应用镜像，不会重新生成第二份运行时。默认输出统一为 `target/desktop/dist` 和 `target/desktop/release`。重新打包前退出本地应用；也可通过 `"-Dreminder.buildDirectory=target/另一个目录"` 使用独立输出目录。
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/package-windows.ps1
-```
+Windows 需 WiX，Linux DEB 需 fakeroot。Linux 无桌面环境使用 `xvfb-run -a` 包裹包含测试或 `smoke` 的命令；开发与 CI 的登录启动测试还需 `desktop-file-utils`、`libglib2.0-bin`。构建入口统一为 Maven，不再保留重复的 Windows 打包包装脚本。
 
 ### 项目结构
 
@@ -128,7 +126,7 @@ src/main/java/com/lxwise/reminder/
     startup/         当前用户的跨平台登录启动注册
 src/main/resources/  FXML、CSS、SQL、音效、图标、升级助手
 src/build/java/      JDK 构建辅助工具（产物整理、校验与启动检查）
-scripts/            Windows 打包入口与系统升级脚本测试
+scripts/            系统升级与真实应用重启测试
 .github/workflows/  四构建环境 CI、聚合发布
 ```
 
@@ -137,7 +135,7 @@ scripts/            Windows 打包入口与系统升级脚本测试
 CI/Release 共用 `desktop-build.yml`，在 Windows x64、Linux x64、macOS Intel / Apple Silicon 上原生构建。CI 自动取消同一分支的过期构建；Release 额外生成安装器，只有全部平台成功后才汇总更新清单。上传完成前保持 Release 为草稿，不覆盖已公开版本。
 
 1. 修改 `pom.xml` 版本为稳定的 `x.y.z`，运行测试并更新说明。
-2. 推送匹配的标签，例如 `v2.1.1`；标签必须与包内版本一致。
+2. 推送匹配的标签，例如 `v2.1.2`；标签必须与包内版本一致。
 3. Release 工作流上传 ZIP、原生安装包、`update.properties` 与 `SHA256SUMS`。
 
 `workflow_dispatch` 在分支上只执行构建验证，不创建公开 Release。派生仓库构建时传 `"-Dgithub.repository=owner/repo"`；CI 自动使用 `${{ github.repository }}`。
@@ -160,7 +158,7 @@ JavaFX 图形、线程和原生库内存不计入 JVM 堆上限；实际占用�
 
 欢迎提交 [Issue](https://github.com/aevorineon/relax-reminder-tool/issues) 或 Pull Request。问题请附系统/CPU、应用版本、复现步骤；升级问题附 `updates/install.log`，发布前请检查日志不含个人路径。
 
-本项目基于 [lxwise/relax-reminder-tool](https://github.com/lxwise/relax-reminder-tool) 扩展，保留原作者关于信息。README 参考了开源 JavaFX 项目常见的功能、预览、安装、构建和贡献结构；[GemsFX](https://github.com/dlsc-software-consulting-gmbh/GemsFX) 和 [Star History](https://github.com/star-history/star-history) 提供了文档组织与图表嵌入参考。
+项目主页：[GitHub](https://github.com/aevorineon/relax-reminder-tool)、[Gitee](https://gitee.com/aevorineon/relax-reminder-tool)。README 参考了开源 JavaFX 项目常见的功能、预览、安装、构建和贡献结构；[GemsFX](https://github.com/dlsc-software-consulting-gmbh/GemsFX) 和 [Star History](https://github.com/star-history/star-history) 提供了文档组织与图表嵌入参考。
 
 ## Star History
 

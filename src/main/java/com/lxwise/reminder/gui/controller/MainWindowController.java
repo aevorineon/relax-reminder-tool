@@ -27,6 +27,7 @@ import java.util.function.*;
 
 /** 主窗口装配与提醒生命周期；各页面、数据存储和主题组件分别管理。 */
 public final class MainWindowController {
+    private static final DateTimeFormatter CLOCK_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
     private Store store;
     private java.nio.channels.FileChannel lockChannel;
     private java.nio.channels.FileLock lock;
@@ -190,6 +191,8 @@ public final class MainWindowController {
             }
         });
         s.show();
+        if (Boolean.getBoolean("relax.updateFailed"))
+            Platform.runLater(() -> message("上次更新未能完成，已恢复旧版本。请稍后重试，或从项目发布页下载新版。"));
         if (yes("updateCheck") && !Boolean.getBoolean("relax.test")) {
             PauseTransition check = new PauseTransition(Duration.seconds(4));
             check.setOnFinished(e ->
@@ -353,14 +356,15 @@ public final class MainWindowController {
             if (yes("waterEnabled") && water <= 300 && !due.contains("喝水补给")) due.add("喝水补给");
         }
         if (!due.isEmpty()) notifyTypes(due);
-        if (page.equals("今日概览") && clock != null) {
+        // 后台计时照常运行；托盘或最小化时不触发不可见窗口的文本布局与图形更新。
+        if (stage.isShowing() && !stage.isIconified() && page.equals("今日概览") && clock != null) {
             clock.setText(format(sit));
             progress.setLength(-360 * Math.max(0, sit / (num("sitMinutes", 30) * 60.0)));
             waterClock.setText(
                     "下次提醒 "
                             + LocalTime.now()
                                     .plusSeconds((long) Math.max(0, water))
-                                    .format(DateTimeFormatter.ofPattern("HH:mm")));
+                                    .format(CLOCK_FORMAT));
         }
     }
 

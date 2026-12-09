@@ -39,7 +39,8 @@ public final class ReminderApplication extends Application {
                     java.nio.file.Path.of(
                             System.getProperty("user.home"), ".relax-reminder", "v2", "updates");
             java.nio.file.Files.createDirectories(cache);
-            java.nio.file.Files.writeString(cache.resolve("ready-" + token), "ready");
+            java.nio.file.Files.writeString(cache.resolve("ready-" + token),
+                    "ready:" + com.lxwise.reminder.update.AppInfo.version());
         }
     }
 

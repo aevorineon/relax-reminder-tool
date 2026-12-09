@@ -57,4 +57,19 @@ class UpdateServiceTest {
         assertThrows(
                 Exception.class, () -> new UpdateService().download(release, temp, value -> {}));
     }
+
+    @Test
+    void rejectsAStagedApplicationWhoseRealVersionDiffers() throws Exception {
+        String relative = com.lxwise.reminder.update.AppInfo.platform().startsWith("macos") ? "Contents/app"
+                : com.lxwise.reminder.update.AppInfo.platform().startsWith("linux") ? "lib/app" : "app";
+        Path jar = temp.resolve(relative + "/relax-reminder-tool.jar");
+        Files.createDirectories(jar.getParent());
+        try (var output = new ZipOutputStream(Files.newOutputStream(jar))) {
+            output.putNextEntry(new ZipEntry("application.properties"));
+            output.write("version=2.1.0\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            output.closeEntry();
+        }
+        assertDoesNotThrow(() -> UpdateService.validateStagedVersion(temp, "2.1.0"));
+        assertThrows(java.io.IOException.class, () -> UpdateService.validateStagedVersion(temp, "2.1.2"));
+    }
 }

@@ -49,9 +49,10 @@ public final class ReminderWindow {
         title.setText(types.contains("起身活动") ? "起来走一走吧" : "喝杯水，补充一点能量");
         copy.setText("把视线从屏幕移开，舒展肩膀。\n给自己 " + rest + " 分钟，回来继续。");
         timer.setText("%02d:00".formatted(rest));
+        var motion = new com.lxwise.reminder.gui.components.ReminderMotion(timer);
         long start = System.nanoTime();
-        Timeline ticker =
-                new Timeline(
+        Timeline ticker = new Timeline();
+        ticker.getKeyFrames().add(
                         new KeyFrame(
                                 Duration.seconds(1),
                                 e -> {
@@ -62,6 +63,8 @@ public final class ReminderWindow {
                                                             - (System.nanoTime() - start)
                                                                     / 1_000_000_000);
                                     timer.setText("%02d:%02d".formatted(n / 60, n % 60));
+                                    motion.tick();
+                                    if (n == 0) { ticker.stop(); motion.close(); }
                                 }));
         ticker.setCycleCount(Animation.INDEFINITE);
         Button done = (Button) loader.getNamespace().get("done");
@@ -81,7 +84,6 @@ public final class ReminderWindow {
                         .orElse(Screen.getPrimary())
                         .getVisualBounds();
         double w = 640, h = 340;
-        Timeline ambience = new Timeline();
         if (mode.equals("全屏提醒")) {
             double minX = Double.POSITIVE_INFINITY,
                     minY = Double.POSITIVE_INFINITY,
@@ -143,21 +145,7 @@ public final class ReminderWindow {
             card.resizeRelocate(
                     local.getMinX(), local.getMinY(), local.getWidth(), local.getHeight());
             card.setManaged(false);
-            // 仅绘制一个小型柔光圆，不使用图片、模糊滤镜或全屏逐帧重绘背景。
-            javafx.scene.shape.Circle glow =
-                    new javafx.scene.shape.Circle(
-                            300, javafx.scene.paint.Color.web(dark ? "#b7e779" : "#286be8", .08));
-            glow.setCenterX(local.getMinX() + local.getWidth() / 2);
-            glow.setCenterY(local.getMinY() + local.getHeight() / 2);
-            glow.setMouseTransparent(true);
-            desktop.getChildren().addFirst(glow);
-            ambience.getKeyFrames()
-                    .addAll(
-                            new KeyFrame(Duration.ZERO, new KeyValue(glow.opacityProperty(), .35)),
-                            new KeyFrame(
-                                    Duration.seconds(5), new KeyValue(glow.opacityProperty(), .8)));
-            ambience.setAutoReverse(true);
-            ambience.setCycleCount(Animation.INDEFINITE);
+            motion.mount(desktop, local, dark, card);
         } else {
             final double[] offset = new double[2];
             card.addEventFilter(
@@ -193,7 +181,7 @@ public final class ReminderWindow {
         });
         stage.setOnHidden(e -> {
             ticker.stop();
-            ambience.stop();
+            motion.close();
         });
         scene.setOnKeyPressed(e -> {
             if (e.getCode() == javafx.scene.input.KeyCode.ESCAPE) result.accept("已跳过");
@@ -206,7 +194,7 @@ public final class ReminderWindow {
             stage.setHeight(bounds.getHeight());
         }
 
-        if (mode.equals("全屏提醒")) ambience.play();
+        motion.start();
         ticker.play();
         return stage;
     }

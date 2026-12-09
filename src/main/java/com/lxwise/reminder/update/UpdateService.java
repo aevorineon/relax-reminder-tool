@@ -209,8 +209,30 @@ public final class UpdateService implements AutoCloseable {
                         : app.resolve("RelaxReminder2.exe");
     }
 
-    public static void launchInstaller(Path staged, Path target, Path cache) throws Exception {
+    /** 从升级包自身读取版本，而不是相信 ZIP 文件名或界面上的版本文本。 */
+    public static void validateStagedVersion(Path app, String expected) throws IOException {
+        String relative = AppInfo.platform().startsWith("macos") ? "Contents/app/relax-reminder-tool.jar"
+                : AppInfo.platform().startsWith("linux") ? "lib/app/relax-reminder-tool.jar" : "app/relax-reminder-tool.jar";
+        try (ZipFile jar = new ZipFile(app.resolve(relative).toFile())) {
+            ZipEntry metadata = jar.getEntry("application.properties");
+            if (metadata == null) throw new IOException("升级包缺少版本信息");
+            Properties properties = new Properties();
+            try (InputStream input = jar.getInputStream(metadata)) {
+                byte[] bytes = input.readNBytes(8193);
+                if (bytes.length > 8192) throw new IOException("升级包版本信息异常");
+                properties.load(new ByteArrayInputStream(bytes));
+            }
+            if (!expected.equals(properties.getProperty("version")))
+                throw new IOException("升级包实际版本与发布版本不一致，未修改当前应用");
+        }
+    }
+
+    public static void launchInstaller(Path staged, Path target, Path cache, String expectedVersion) throws Exception {
         if (!Files.isRegularFile(executable(staged))) throw new IOException("升级包缺少当前系统的启动程序");
+        validateStagedVersion(staged, expectedVersion);
+        Files.createDirectories(cache);
+        if (cache.toAbsolutePath().normalize().startsWith(target.toAbsolutePath().normalize()))
+            throw new IOException("更新缓存不能位于待替换的应用目录中");
         String extension = AppInfo.platform().startsWith("windows") ? ".ps1" : ".sh";
         Path script = Files.createTempFile(cache, "installer-", extension);
         try (var input = UpdateService.class.getResourceAsStream("/updater/install" + extension)) {
@@ -239,8 +261,12 @@ public final class UpdateService implements AutoCloseable {
                         staged.toString(),
                         executable(target).toString(),
                         receipt.toString(),
-                        token));
+                        token,
+                        expectedVersion));
         new ProcessBuilder(command)
+                // Explorer 从 EXE 所在目录启动应用；继承该目录会让 Windows 升级助手
+                // 自己占住待替换目录，导致 Move-Item 失败并重新启动旧版。
+                .directory(cache.toAbsolutePath().toFile())
                 .redirectOutput(cache.resolve("install.log").toFile())
                 .redirectErrorStream(true)
                 .start();
