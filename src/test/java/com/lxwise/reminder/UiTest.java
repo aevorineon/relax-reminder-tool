@@ -78,6 +78,7 @@ class UiTest {
 
     @Test
     void pagesAndControlStatesMatchBothThemes() throws Exception {
+        Files.createDirectories(Path.of("target/v2"));
         String home = System.getProperty("user.home");
         Path tmp = Files.createTempDirectory("relax-ui-");
         System.setProperty("user.home", tmp.toString());
