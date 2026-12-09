@@ -76,7 +76,9 @@ def main():
     args = ["jpackage", "--type", "app-image", "--name", "RelaxReminder2", "--app-version", version,
             "--vendor", "aevorineon", "--icon", icon, "--input", build / "input", "--main-jar", "relax-reminder-tool.jar",
             "--main-class", "com.lxwise.reminder.AppLauncher", "--runtime-image", build / "runtime", "--dest", build / "dist"]
-    for arg in ("-Xms24m", "-Xmx160m", "-XX:+UseSerialGC", "-XX:+UseCompactObjectHeaders", "-Dfile.encoding=UTF-8", "--enable-native-access=ALL-UNNAMED"):
+    # Read the OS proxy at JVM startup, before HttpClient initializes its selector.
+    # This keeps GitHub updates usable on desktops that already require a proxy.
+    for arg in ("-Xms24m", "-Xmx160m", "-XX:+UseSerialGC", "-XX:+UseCompactObjectHeaders", "-Dfile.encoding=UTF-8", "-Djava.net.useSystemProxies=true", "--enable-native-access=ALL-UNNAMED"):
         args.extend(("--java-options", arg))
     run(*args)
     app = build / "dist" / ("RelaxReminder2.app" if os_name == "macos" else "RelaxReminder2")
