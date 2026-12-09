@@ -134,6 +134,8 @@ scripts/            系统升级与真实应用重启测试
 
 CI/Release 共用 `desktop-build.yml`，在 Windows x64、Linux x64、macOS Intel / Apple Silicon 上原生构建。CI 自动取消同一分支的过期构建；Release 额外生成安装器，只有全部平台成功后才汇总更新清单。上传完成前保持 Release 为草稿，不覆盖已公开版本。
 
+CI 的 Linux 构建使用 Google Cloud 托管的 Maven Central 公共镜像，避免共享 runner 遇到 Central 下载限流。配置仅通过 CI 的 `MAVEN_ARGS` 注入，开发机 Maven 配置不受影响。
+
 1. 修改 `pom.xml` 版本为稳定的 `x.y.z`，运行测试并更新说明。
 2. 推送匹配的标签，例如 `v2.1.2`；标签必须与包内版本一致。
 3. Release 工作流上传 ZIP、原生安装包、`update.properties` 与 `SHA256SUMS`。

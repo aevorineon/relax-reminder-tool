@@ -17,6 +17,8 @@ jobs:
         # ARM 使用当前 GA 系统；Intel 保留 macOS 15，覆盖新旧两代桌面环境。
         os: [windows-2022, ubuntu-24.04, macos-26, macos-15-intel]
     runs-on: ${{ matrix.os }}
+    env:
+      MAVEN_ARGS: ${{ matrix.os == 'ubuntu-24.04' && '-s .github/maven-settings.xml' || '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
