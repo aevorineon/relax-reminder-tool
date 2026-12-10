@@ -1,6 +1,6 @@
 # JavaFX 桌面工具模板
 
-基于久坐小助手 2.1.4 的桌面框架整理，可独立运行、独立打包、独立发布。模板应用初始版本为 0.1.0，包含欢迎页与一个真实读写本地设置的功能示例。
+基于久坐小助手 2.1.4 的桌面框架整理，可独立运行、独立打包、独立发布。模板应用初始版本为 1.0.0，包含欢迎页与一个真实读写本地设置的功能示例。
 
 框架已包含双主题、自绘圆角窗口与菜单、单实例锁、系统托盘、SQLite 设置存储、Windows/macOS/Linux 登录启动、自动更新与手动更新、本地包校验、失败回滚、成功后旧目录清理、Maven 原生打包和 GitHub 发布流程。没有久坐或喝水业务，也没有原项目的用户数据、Git 历史、构建产物或个人开发配置。
 
@@ -13,7 +13,7 @@
 | 配置 | 示例 | 作用 |
 | --- | --- | --- |
 | artifactId | port-kit | Maven 项目标识、核心 JAR 与 Linux 包名，建议小写字母/数字/短横线 |
-| version | 0.1.0 | 软件版本，不带 v，正式更新使用 x.y.z |
+| version | 1.0.0 | 软件版本，不带 v，正式更新使用 x.y.z；跨平台打包的首段大于 0 |
 | tool.displayName | 端口工具 | 窗口、导航、关于等位置显示的名称，可用中文，保持单行 |
 | tool.launcher | PortKit | 原生启动器与发行目录名称，只用英文字母、数字、下划线、短横线，首位为字母 |
 | tool.id | com.yourname.portkit | 应用唯一 ID、macOS 登录项、Windows 注册表项；安装器升级标识也由它稳定生成 |
@@ -121,14 +121,14 @@ git remote add github https://github.com/你的用户名/你的仓库.git
 git push -u github master
 ```
 
-保留 `.github/`：CI 会验证四个平台，Build and Release 会生成对应 ZIP 和 MSI/DMG/DEB。先确认 master CI 成功，再按 pom.xml 的实际版本创建标签。例如项目版本 0.1.0：
+保留 `.github/`：CI 会验证四个平台，Build and Release 会生成对应 ZIP 和 MSI/DMG/DEB。先确认 master CI 成功，再按 pom.xml 的实际版本创建标签。例如项目版本 1.0.0：
 
 ```powershell
-git tag -a v0.1.0 -m "Release v0.1.0"
-git push github refs/tags/v0.1.0
+git tag -a v1.0.0 -m "Release v1.0.0"
+git push github refs/tags/v1.0.0
 ```
 
-等待四个平台 build 和 publish 全部成功，再检查自己的 Release 页面。只推送代码或在 master 上手动运行工作流不会自动创建正式发布。不要在原来的久坐小助手仓库中给这个模板打 v0.1.0 标签；应先建立新工具的独立仓库。
+等待四个平台 build 和 publish 全部成功，再检查自己的 Release 页面。只推送代码或在 master 上手动运行工作流不会自动创建正式发布。不要在原来的久坐小助手仓库中给这个模板打 v1.0.0 标签；应先建立新工具的独立仓库。
 
 更新清单、包名、用户数据目录、登录项及安装器身份由本项目配置生成。Windows 安装器的升级 UUID 随 tool.id 稳定生成，不沿用原应用的 UUID。后续升级不改变这些身份，只增加项目版本并推送相应新标签。已公开版本不覆盖，用更高版本发布修复。
 
