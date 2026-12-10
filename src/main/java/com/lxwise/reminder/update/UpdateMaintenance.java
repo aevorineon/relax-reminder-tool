@@ -88,7 +88,29 @@ public final class UpdateMaintenance {
                 }
             }
         }
+        cleanupEmptyStaging(parent);
         return removed;
+    }
+
+    /**
+     * 安装助手移走内部应用目录后，外层 UUID 解包目录会变空。
+     * 这里只执行非递归 delete：有任何内容的目录（包括待安装包）都会保留，
+     * 并发写入时由文件系统原子拒绝删除，不跟随链接或清理未知名称。
+     */
+    private static void cleanupEmptyStaging(Path parent) throws IOException {
+        Pattern expected = Pattern.compile("\\.RelaxReminder2-update-" + UUID);
+        try (var children = Files.list(parent)) {
+            for (Path directory : children.filter(p -> expected.matcher(p.getFileName().toString()).matches()).limit(64).toList()) {
+                if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)
+                        || Files.isSymbolicLink(directory)
+                        || !directory.toRealPath().equals(directory.toAbsolutePath().normalize())) continue;
+                try { Files.delete(directory); }
+                catch (DirectoryNotEmptyException | NoSuchFileException retained) { /* 非空包或并发已删除，无需处理。 */ }
+                catch (java.nio.file.AccessDeniedException busy) {
+                    System.err.println("空更新目录暂被占用，下次启动重试: " + directory.getFileName());
+                }
+            }
+        }
     }
 
     /** 清理本次创建的解包目录，不接收任意路径，也不处理用户手动下载的原 ZIP。 */

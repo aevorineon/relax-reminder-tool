@@ -64,6 +64,8 @@ public final class MainWindowController {
     private boolean previewing;
     private final SoundPlayer sound = new SoundPlayer();
     private TrayManager tray;
+    private boolean pageReleased;
+    private final PauseTransition backgroundRelease = new PauseTransition(Duration.seconds(3));
 
     private String setting(String k, String d) {
         return store.get(k, d);
@@ -188,6 +190,9 @@ public final class MainWindowController {
         scene.getStylesheets()
                 .add(getClass().getResource("/com/lxwise/reminder/css/style.css").toExternalForm());
         s.setScene(scene);
+        backgroundRelease.setOnFinished(e -> releaseBackgroundPage());
+        s.showingProperty().addListener((o, old, showing) -> visibilityChanged());
+        s.iconifiedProperty().addListener((o, old, iconified) -> visibilityChanged());
         s.setTitle("久坐小助手 " + com.lxwise.reminder.update.AppInfo.version());
         theme();
         render();
@@ -222,6 +227,11 @@ public final class MainWindowController {
 
     /** 按当前导航重新装配页面，不重置计时；fields 只保存当前设置页尚未提交的控件。 */
     private void render() {
+        if (pageReleased && (!stage.isShowing() || stage.isIconified())) return;
+        pageReleased = false;
+        clock = null;
+        waterClock = null;
+        progress = null;
         fields.clear();
         navigation.forEach((name, b) -> {
             b.getStyleClass().remove("active");
@@ -319,6 +329,29 @@ public final class MainWindowController {
                         "所有数据均来自本机真实记录 · " + (!started ? "尚未开始提醒" : paused ? "提醒已暂停" : "双提醒按计划运行"),
                         "muted");
         content.getChildren().add(status);
+    }
+
+    /** 托盘/最小化只释放可重建的只读页面，基础/高级设置保留未保存的输入。 */
+    private void visibilityChanged() {
+        backgroundRelease.stop();
+        if (stage.isShowing() && !stage.isIconified()) {
+            if (pageReleased) render();
+        } else backgroundRelease.playFromStart();
+    }
+
+    private void releaseBackgroundPage() {
+        if (stage.isShowing() && !stage.isIconified()) return;
+        store.releaseEventCache();
+        if (pageReleased
+                || page.equals("基础设置") || page.equals("高级设置")) return;
+        root.setCenter(null);
+        content = null;
+        clock = null;
+        waterClock = null;
+        progress = null;
+        status = null;
+        fields.clear();
+        pageReleased = true;
     }
 
     private String format(double s) {
@@ -479,6 +512,7 @@ public final class MainWindowController {
 
     /** 退出顺序：停止计时、结算待处理提醒、关闭声音/托盘/数据库，最后释放单实例锁。 */
     public void stop() throws Exception {
+        backgroundRelease.stop();
         if (ticker != null) ticker.stop();
         if (reminder != null) finish("中断");
         sound.close();

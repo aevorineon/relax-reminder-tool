@@ -152,6 +152,11 @@ public final class Store implements AutoCloseable {
         }
     }
 
+    /** 后台不展示记录时释放只读快照；数据库与提醒设置仍保持打开，下次查询再按需加载。 */
+    public void releaseEventCache() {
+        cached = null;
+    }
+
     /** 返回不可变记录快照，缓存随数据写入或跨日失效。 */
     public List<ReminderRecord> events() {
         prune(LocalDate.now());

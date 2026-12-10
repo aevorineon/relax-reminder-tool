@@ -3,7 +3,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>com.lxwise</groupId>
     <artifactId>relax-reminder-tool</artifactId>
-    <version>2.1.4</version>
+    <version>2.1.5</version>
     <name>Relax Reminder</name>
     <description>Local-first break and hydration reminders for the desktop</description>
     <url>https://github.com/aevorineon/relax-reminder-tool</url>
@@ -100,9 +100,14 @@
                         <arg>--compress=zip-6</arg>
                     </jlinkOptions>
                     <options>
-                        <arg>-Xms24m</arg>
+                        <!-- 提醒属于轻量桌面负载：C1 减少后台 JIT/代码缓存，保留充足峰值堆。 -->
+                        <arg>-Xms16m</arg>
                         <arg>-Xmx160m</arg>
                         <arg>-XX:+UseSerialGC</arg>
+                        <arg>-XX:TieredStopAtLevel=1</arg>
+                        <arg>-XX:MinHeapFreeRatio=10</arg>
+                        <arg>-XX:MaxHeapFreeRatio=20</arg>
+                        <arg>-XX:-ShrinkHeapInSteps</arg>
                         <arg>-XX:+UseCompactObjectHeaders</arg>
                         <arg>-Dfile.encoding=UTF-8</arg>
                         <arg>-Djava.net.useSystemProxies=true</arg>
