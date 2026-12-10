@@ -93,8 +93,6 @@ Linux X11 可安装 `x11-utils` 和 `xprintidle`；Wayland 不提供统一的跨
 
 ## 开发
 
-需要开发另一个桌面工具时，可使用独立的 [JavaFX 桌面项目模板](templates/desktop-tool/README.md)。应用身份集中在 POM，业务页面实现 `ToolPage` 后在 `ToolCatalog` 注册；双主题、托盘、SQLite 设置、登录启动、自动/手动更新和四平台发布框架均已提供。
-
 需要 **JDK 25、Maven 3.9+**。构建、校验与发布只使用 Java、Maven 及系统原生工具。
 
 ```sh
