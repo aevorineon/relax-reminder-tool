@@ -1,8 +1,5 @@
 package com.lxwise.reminder.gui;
 
-import com.lxwise.reminder.utils.MessageUtils;
-import com.lxwise.reminder.utils.Resources;
-import com.lxwise.reminder.utils.StateStore;
 import javafx.animation.FadeTransition;
 import javafx.animation.ParallelTransition;
 import javafx.animation.ScaleTransition;
@@ -15,8 +12,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.image.ImageView;
-import javafx.scene.input.Clipboard;
-import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
@@ -28,77 +23,108 @@ import javafx.stage.StageStyle;
 import javafx.util.Duration;
 
 /**
+ * 复用 1.0 的关于窗口结构，文字与链接使用当前项目资料，颜色跟随当前主题。
+ * current 保证重复点击时复用一个窗口；HostServices 负责交给系统浏览器打开链接。
+ * 显示动画只在窗口出现时播放，不创建后台常驻任务。
+ *
  * @author lstar
  * @create 2026-03
  * @description: 关于窗口
  */
 public class AboutWindow {
+    private static javafx.application.HostServices hostServices;
+    private static java.util.function.BooleanSupplier dark = () -> false;
+    private static Stage current;
 
-    /**
-     * 显示关于窗口
-     */
+    /** 注入主应用服务，避免关于窗口依赖全局业务状态。 */
+    public static void configure(
+            javafx.application.HostServices services, java.util.function.BooleanSupplier theme) {
+        hostServices = services;
+        dark = theme;
+    }
+
+    /** 显示关于窗口 */
     public static void showAboutWindow() {
-        Platform.runLater(() -> {
-            Stage stage = new Stage();
-            stage.initStyle(StageStyle.TRANSPARENT);
+        Runnable show =
+                () -> {
+                    if (current != null && current.isShowing()) {
+                        current.toFront();
+                        return;
+                    }
+                    Stage stage = new Stage();
+                    current = stage;
+                    stage.setTitle("关于久坐小助手");
+                    stage.setOnHidden(e -> current = null);
+                    stage.initStyle(StageStyle.TRANSPARENT);
 
-            Label title = new Label("🍅 久坐小助手");
-            title.getStyleClass().add("win11-dialog-title");
+                    Label title =
+                            new Label("久坐小助手 " + com.lxwise.reminder.update.AppInfo.version());
+                    title.getStyleClass().add("win11-dialog-title");
 
-            Label subtitle = new Label("不打断你的工作，但保护你的身体");
-            subtitle.getStyleClass().add("win11-dialog-subtitle");
+                    Label subtitle = new Label("不打断你的工作，但保护你的身体");
+                    subtitle.getStyleClass().add("win11-dialog-subtitle");
 
-            VBox header = new VBox(6, title, subtitle);
-            header.getStyleClass().add("win11-dialog-header");
+                    VBox header = new VBox(6, title, subtitle);
+                    header.getStyleClass().add("win11-dialog-header");
 
-            VBox content = new VBox(16,
-                    createSection("为什么需要久坐提醒？",
-                            "长时间久坐会导致：\n\n" +
-                                    "• 颈椎 / 腰椎损伤\n" +
-                                    "• 血液循环变差\n" +
-                                    "• 注意力下降\n" +
-                                    "• 新陈代谢降低\n\n" +
-                                    "👉 每 30~60 分钟活动 1~2 分钟即可改善"),
-                    createSection("程序功能",
-                            "• ⏰ 定时提醒\n" +
-                                    "• 🧘 放松动画\n" +
-                                    "• 📊 数据统计\n" +
-                                    "• 🔕 灵活提醒\n" +
-                                    "• 🖥 托盘运行"),
-                    createAuthorSection()
-            );
+                    VBox content =
+                            new VBox(
+                                    16,
+                                    createSection(
+                                            "为什么需要久坐提醒？",
+                                            "长时间久坐会导致：\n\n"
+                                                    + "• 颈椎 / 腰椎损伤\n"
+                                                    + "• 血液循环变差\n"
+                                                    + "• 注意力下降\n"
+                                                    + "• 新陈代谢降低\n\n"
+                                                    + "👉 每 30~60 分钟活动 1~2 分钟即可改善"),
+                                    createSection(
+                                            "程序功能",
+                                            "• ⏰ 定时提醒\n"
+                                                    + "• 💧 喝水记录\n"
+                                                    + "• 📊 数据统计\n"
+                                                    + "• 🔕 灵活提醒\n"
+                                                    + "• 🖥 托盘运行"),
+                                    createAuthorSection());
 
-            Button okBtn = new Button("知道了");
-            okBtn.getStyleClass().add("win11-primary-button");
-            okBtn.setOnAction(e -> stage.close());
+                    Button okBtn = new Button("知道了");
+                    okBtn.getStyleClass().add("win11-primary-button");
+                    okBtn.setOnAction(e -> stage.close());
 
-            HBox buttonBar = new HBox(okBtn);
-            buttonBar.setAlignment(Pos.CENTER_RIGHT);
-            buttonBar.getStyleClass().add("win11-dialog-buttonbar");
+                    HBox buttonBar = new HBox(okBtn);
+                    buttonBar.setAlignment(Pos.CENTER_RIGHT);
+                    buttonBar.getStyleClass().add("win11-dialog-buttonbar");
 
-            VBox card = new VBox(18, header, content, buttonBar);
-            card.setPrefWidth(460);
-            card.getStyleClass().add("win11-dialog-card");
+                    VBox card = new VBox(18, header, content, buttonBar);
+                    card.setPrefWidth(460);
+                    card.getStyleClass().add("win11-dialog-card");
 
-            StackPane root = new StackPane(card);
-            root.setPadding(new Insets(20));
-            root.setStyle("-fx-background-color: transparent;");
+                    StackPane root = new StackPane(card);
+                    root.setPadding(new Insets(20));
+                    root.getStyleClass().add("app");
+                    if (dark.getAsBoolean()) root.getStyleClass().add("dark");
+                    root.setStyle("-fx-background-color: transparent;");
 
-            Scene scene = new Scene(root);
-            scene.setFill(Color.TRANSPARENT);
-            scene.getStylesheets().add(
-                    Resources.getResource(StateStore.CSS_FILE).toExternalForm()
-            );
+                    Scene scene = new Scene(root);
+                    scene.setFill(Color.TRANSPARENT);
+                    scene.getStylesheets()
+                            .add(
+                                    AboutWindow.class
+                                            .getResource("/com/lxwise/reminder/css/style.css")
+                                            .toExternalForm());
 
-            stage.setScene(scene);
-            enableDrag(stage, card);
-            playShowAnimation(card);
-            stage.show();
-        });
+                    stage.setScene(scene);
+                    enableDrag(stage, card);
+                    playShowAnimation(card);
+                    stage.show();
+                };
+        if (Platform.isFxApplicationThread()) show.run();
+        else Platform.runLater(show);
     }
 
     /**
      * 启用拖拽
+     *
      * @param stage
      * @param dragNode
      */
@@ -116,6 +142,7 @@ public class AboutWindow {
 
     /**
      * 播放显示动画
+     *
      * @param node
      */
     private static void playShowAnimation(Node node) {
@@ -132,6 +159,7 @@ public class AboutWindow {
 
     /**
      * 创建说明
+     *
      * @param title
      * @param text
      * @return
@@ -149,36 +177,36 @@ public class AboutWindow {
 
     /**
      * 创建作者信息
+     *
      * @return
      */
     private static VBox createAuthorSection() {
         Label title = new Label("关于作者");
         title.getStyleClass().add("win11-section-title");
 
-        ImageView avatar = new ImageView(new javafx.scene.image.Image("/images/author.jpg", true));
+        ImageView avatar = new ImageView(new javafx.scene.image.Image("/images/author.jpg", false));
         avatar.setFitWidth(72);
         avatar.setFitHeight(72);
         Circle clip = new Circle(36, 36, 36);
         avatar.setClip(clip);
         avatar.setStyle("-fx-effect: dropshadow(gaussian, rgba(0,0,0,0.2), 6, 0.4, 0, 2);");
 
-        Label name = new Label("lxwise");
+        Label name = new Label("aevorineon");
         name.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
 
-        Label desc = new Label("全栈开发者 / Java & Flutter爱好者 / Javafx开源社区贡献者");
-        desc.setStyle("-fx-text-fill: #888; -fx-font-size: 12px;");
+        Label desc = new Label("久坐小助手 · JavaFX 开源桌面应用");
+        desc.setWrapText(true);
+        desc.setMaxWidth(260);
+        desc.getStyleClass().add("small");
 
         VBox infoBox = new VBox(4, name, desc);
         HBox top = new HBox(12, avatar, infoBox);
         top.setAlignment(Pos.CENTER_LEFT);
 
-        Hyperlink github = createLink("GitHub", "https://github.com/lxwise");
-        Hyperlink gitee = createLink("Gitee", "https://gitee.com/lxwise");
-        Hyperlink csdn = createLink("CSDN", "https://blog.csdn.net/qq_41940721");
-        Hyperlink qq = createCopyLink("QQ", "1444073716");
-        Hyperlink email = createCopyLink("Email", "1444073716@qq.com");
+        Hyperlink github = createLink("GitHub", "https://github.com/aevorineon/");
+        Hyperlink gitee = createLink("Gitee", "https://gitee.com/aevorineon");
 
-        FlowPane links = new FlowPane(10, 8, github, gitee, csdn, qq, email);
+        FlowPane links = new FlowPane(10, 8, github, gitee);
         links.setPrefWrapLength(360);
 
         VBox box = new VBox(10, title, top, links);
@@ -194,10 +222,12 @@ public class AboutWindow {
      */
     private static Hyperlink createLink(String text, String url) {
         Hyperlink link = new Hyperlink(text);
+        link.setAccessibleHelp(url);
+        link.setTooltip(new javafx.scene.control.Tooltip(url));
         link.getStyleClass().add("win11-link");
         link.setOnAction(e -> {
             try {
-                StateStore.hostServices.showDocument(url);
+                if (hostServices != null) hostServices.showDocument(url);
             } catch (Exception ex) {
                 ex.printStackTrace();
             }
@@ -205,21 +235,4 @@ public class AboutWindow {
         return link;
     }
 
-    /**
-     * 创建复制链接
-     * @param text
-     * @param value
-     * @return
-     */
-    private static Hyperlink createCopyLink(String text, String value) {
-        Hyperlink link = new Hyperlink(text);
-        link.getStyleClass().add("win11-link");
-        link.setOnAction(e -> {
-            ClipboardContent content = new ClipboardContent();
-            content.putString(value);
-            Clipboard.getSystemClipboard().setContent(content);
-            MessageUtils.success("已复制: " + value);
-        });
-        return link;
-    }
 }
