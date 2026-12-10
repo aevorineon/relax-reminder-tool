@@ -197,7 +197,7 @@ public final class DistributionTools {
     static void manifest(Path directory, String version) throws Exception {
         Properties manifest = new Properties();
         manifest.setProperty("version", version);
-        manifest.setProperty("notes", "新增手动下载和本地更新包安装，完善更新成功后的旧版本清理及更新窗口主题同步。完整说明请查看本次 GitHub Release。");
+        manifest.setProperty("notes", "清理更新后的空临时目录，优化后台页面与记录缓存释放，降低常驻内存开销。完整说明请查看本次 GitHub Release。");
         for (String key : new TreeSet<>(PLATFORMS)) {
             Properties record = readProperties(directory.resolve("update-" + key + ".properties"));
             String expected = APP + "-" + version + "-" + key + ".zip";
