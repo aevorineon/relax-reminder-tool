@@ -50,32 +50,58 @@ public final class UpdateService implements AutoCloseable {
                 throw new IOException("GitHub 响应 " + response.statusCode());
             byte[] data = body.readNBytes(65537);
             if (data.length > 65536) throw new IOException("更新清单过大");
-            Properties p = new Properties();
-            p.load(new StringReader(new String(data, java.nio.charset.StandardCharsets.UTF_8)));
-            String version = p.getProperty("version", "");
-            if (compareVersions(version, AppInfo.version()) <= 0) return Optional.empty();
-            String prefix = AppInfo.platform();
-            String file = p.getProperty(prefix + ".file", "");
-            String hash = p.getProperty(prefix + ".sha256", "");
-            long size = Long.parseLong(p.getProperty(prefix + ".size", "0"));
-            if (!file.matches("RelaxReminder2-[A-Za-z0-9._-]+\\.zip")
-                    || !hash.matches("[0-9a-fA-F]{64}")
-                    || size <= 0
-                    || size > MAX_DOWNLOAD) throw new IOException("当前系统的升级包信息不完整");
-            return Optional.of(
-                    new Release(
-                            version,
-                            p.getProperty("notes", "修复与体验改进"),
-                            URI.create(
-                                    "https://github.com/"
-                                            + repo
-                                            + "/releases/download/v"
-                                            + version
-                                            + "/"
-                                            + file),
-                            hash,
-                            size));
+            Release release = parseManifest(data);
+            return compareVersions(release.version(), AppInfo.version()) > 0
+                    ? Optional.of(release) : Optional.empty();
         }
+    }
+
+    /** 离线读取用户从同一个发布页下载的清单；和在线检查使用相同的平台、版本及大小规则。 */
+    public static Release readLocalManifest(Path file) throws IOException {
+        if (!Files.isRegularFile(file) || Files.size(file) > 65536)
+            throw new IOException("请选择同版本的 update.properties 更新清单");
+        byte[] bytes;
+        try (var input = Files.newInputStream(file)) { bytes = input.readNBytes(65537); }
+        if (bytes.length > 65536) throw new IOException("更新清单过大");
+        Release release = parseManifest(bytes);
+        if (compareVersions(release.version(), AppInfo.version()) <= 0)
+            throw new IOException("所选更新包版本不高于当前版本");
+        return release;
+    }
+
+    private static Release parseManifest(byte[] bytes) throws IOException {
+        Properties values = new Properties();
+        values.load(new StringReader(new String(bytes, java.nio.charset.StandardCharsets.UTF_8)));
+        String version = values.getProperty("version", "");
+        if (!version.matches("\\d+\\.\\d+\\.\\d+")) throw new IOException("更新清单版本格式无效");
+        String platform = AppInfo.platform();
+        String file = values.getProperty(platform + ".file", "");
+        String hash = values.getProperty(platform + ".sha256", "");
+        long size;
+        try { size = Long.parseLong(values.getProperty(platform + ".size", "0")); }
+        catch (NumberFormatException invalid) { throw new IOException("更新清单大小无效", invalid); }
+        if (!file.equals("RelaxReminder2-" + version + "-" + platform + ".zip")
+                || !hash.matches("[0-9a-fA-F]{64}") || size <= 0 || size > MAX_DOWNLOAD)
+            throw new IOException("当前系统的升级包信息不完整或平台不匹配");
+        return new Release(version, values.getProperty("notes", "修复与体验改进"),
+                URI.create("https://github.com/" + AppInfo.repository() + "/releases/download/v" + version + "/" + file),
+                hash, size);
+    }
+
+    /** 手动下载的 ZIP 也必须验证摘要与大小；只读原文件，取消或失败不会删掉用户的下载。 */
+    public static void verifyLocalArchive(Path archive, Release release) throws Exception {
+        if (!Files.isRegularFile(archive) || Files.size(archive) != release.size())
+            throw new IOException("更新包大小与清单不一致，请下载完整的本平台 ZIP");
+        MessageDigest hash = MessageDigest.getInstance("SHA-256");
+        try (InputStream input = Files.newInputStream(archive)) {
+            byte[] buffer = new byte[65536];
+            for (int count; (count = input.read(buffer)) != -1;) {
+                if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("校验已取消");
+                hash.update(buffer, 0, count);
+            }
+        }
+        if (!HexFormat.of().formatHex(hash.digest()).equalsIgnoreCase(release.sha256()))
+            throw new IOException("更新包校验不通过，请从同一发布页重新下载 ZIP 和清单");
     }
 
     private HttpRequest request(URI uri) {
@@ -158,6 +184,7 @@ public final class UpdateService implements AutoCloseable {
         int entries = 0;
         try (ZipInputStream zip = new ZipInputStream(Files.newInputStream(archive))) {
             for (ZipEntry entry; (entry = zip.getNextEntry()) != null; ) {
+                if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("解包已取消");
                 if (++entries > 30000) throw new IOException("升级包文件过多");
                 String name = entry.getName();
                 if (name.contains("\\") || name.contains(":")) throw new IOException("非法升级包路径");
@@ -172,6 +199,7 @@ public final class UpdateService implements AutoCloseable {
                         Files.newOutputStream(path, StandardOpenOption.CREATE_NEW)) {
                     byte[] buffer = new byte[65536];
                     for (int n; (n = zip.read(buffer)) >= 0; ) {
+                        if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("解包已取消");
                         bytes += n;
                         if (bytes > MAX_EXPANDED) throw new IOException("升级包展开超限");
                         out.write(buffer, 0, n);
@@ -218,6 +246,12 @@ public final class UpdateService implements AutoCloseable {
 
     /** 从升级包自身读取版本，而不是相信 ZIP 文件名或界面上的版本文本。 */
     public static void validateStagedVersion(Path app, String expected) throws IOException {
+        if (!expected.equals(installedMetadata(app).getProperty("version")))
+            throw new IOException("升级包实际版本与发布版本不一致，未修改当前应用");
+    }
+
+    /** 清理旧版本前也读取真实 JAR 元数据，避免仅凭一个相似的文件夹名字就删除。 */
+    static Properties installedMetadata(Path app) throws IOException {
         String relative = AppInfo.platform().startsWith("macos") ? "Contents/app/relax-reminder-tool.jar"
                 : AppInfo.platform().startsWith("linux") ? "lib/app/relax-reminder-tool.jar" : "app/relax-reminder-tool.jar";
         try (ZipFile jar = new ZipFile(app.resolve(relative).toFile())) {
@@ -229,8 +263,7 @@ public final class UpdateService implements AutoCloseable {
                 if (bytes.length > 8192) throw new IOException("升级包版本信息异常");
                 properties.load(new ByteArrayInputStream(bytes));
             }
-            if (!expected.equals(properties.getProperty("version")))
-                throw new IOException("升级包实际版本与发布版本不一致，未修改当前应用");
+            return properties;
         }
     }
 

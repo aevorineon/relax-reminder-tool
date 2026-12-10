@@ -1,0 +1,56 @@
+# CI 和 Release 共用唯一打包实现，避免平台依赖、参数和验证步骤发生漂移。
+name: Desktop build
+on:
+  workflow_call:
+    inputs:
+      installers:
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  desktop:
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # ARM 使用当前 GA 系统；Intel 保留 macOS 15，覆盖新旧两代桌面环境。
+        os: [windows-2022, ubuntu-24.04, macos-26, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    env:
+      MAVEN_ARGS: ${{ matrix.os == 'ubuntu-24.04' && '-s .github/maven-settings.xml' || '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: '25'
+          cache: maven
+      - name: Linux desktop dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgtk-3-0 libasound2t64 x11-utils xprintidle fonts-noto-cjk fakeroot desktop-file-utils libglib2.0-bin
+      - name: Windows MSI dependency
+        if: runner.os == 'Windows' && inputs.installers
+        run: choco install wixtoolset --yes --no-progress
+      # jfx:package 自带 package 生命周期，仅调用一次，避免重复编译；运行验证由下方真实应用自检完成。
+      - name: Package with jfx-maven-plugin (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a mvn -B "-Dtool.buildDirectory=target/desktop" "-Dgithub.repository=${{ github.repository }}" jfx:package exec:exec@distribution
+      - name: Package with jfx-maven-plugin (Windows and macOS)
+        if: runner.os != 'Linux'
+        run: mvn -B "-Dtool.buildDirectory=target/desktop" "-Dgithub.repository=${{ github.repository }}" jfx:package exec:exec@distribution
+      - name: Verify normal and login startup (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a mvn -B "-Dtool.buildDirectory=target/desktop" exec:exec@smoke
+      - name: Verify normal and login startup (Windows and macOS)
+        if: runner.os != 'Linux'
+        run: mvn -B "-Dtool.buildDirectory=target/desktop" exec:exec@smoke
+      - name: Native installer from the verified application image
+        if: inputs.installers
+        run: mvn -B "-Dtool.buildDirectory=target/desktop" exec:exec@installer
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          path: target/desktop/release/*
+          if-no-files-found: error
+          retention-days: 7

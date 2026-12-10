@@ -45,6 +45,13 @@ jobs:
       - name: Verify normal and login startup (Windows and macOS)
         if: runner.os != 'Linux'
         run: mvn -B "-Dreminder.buildDirectory=target/desktop" exec:exec@smoke
+      # 模板必须能在独立配置下构建；正式发布只构建本应用，普通 CI 同时验证模板。
+      - name: Verify reusable desktop template (Linux)
+        if: ${{ !inputs.installers && runner.os == 'Linux' }}
+        run: xvfb-run -a mvn -B -f templates/desktop-tool/pom.xml "-Dtool.launcher=StarterCheck" "-Dtool.id=dev.starter.check" jfx:package exec:exec@distribution exec:exec@smoke
+      - name: Verify reusable desktop template (Windows and macOS)
+        if: ${{ !inputs.installers && runner.os != 'Linux' }}
+        run: mvn -B -f templates/desktop-tool/pom.xml "-Dtool.launcher=StarterCheck" "-Dtool.id=dev.starter.check" jfx:package exec:exec@distribution exec:exec@smoke
       - name: Native installer from the verified application image
         if: inputs.installers
         run: mvn -B "-Dreminder.buildDirectory=target/desktop" exec:exec@installer

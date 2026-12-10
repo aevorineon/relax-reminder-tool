@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<!-- fx:id 对应 ExamplePage 中的 @FXML 字段；控制器由 loader.setController 注入。 -->
+<VBox xmlns:fx="http://javafx.com/fxml/1" spacing="18" styleClass="card">
+    <Label text="后台执行 → 界面回调 → 保存本地设置" styleClass="card-title"/>
+    <Label fx:id="result"/>
+    <Button fx:id="run" text="执行后台任务" styleClass="button,primary"/>
+</VBox>

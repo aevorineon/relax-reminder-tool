@@ -22,7 +22,7 @@ public final class AppInfo {
     private AppInfo() {}
 
     public static String version() {
-        return VALUES.getProperty("version", "2.1.2");
+        return VALUES.getProperty("version", "0.0.0");
     }
 
     public static String repository() {

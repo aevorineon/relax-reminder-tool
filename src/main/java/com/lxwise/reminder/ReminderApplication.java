@@ -50,6 +50,18 @@ public final class ReminderApplication extends Application {
             java.nio.file.Files.writeString(cache.resolve("ready-" + token),
                     "ready:" + com.lxwise.reminder.update.AppInfo.version());
         }
+        if (stage.isShowing() && !Boolean.getBoolean("relax.smoke")
+                && System.getProperty("jpackage.app-path") != null) {
+            try {
+                com.lxwise.reminder.update.UpdateMaintenance.start(
+                        com.lxwise.reminder.update.UpdateService.installedRoot(),
+                        java.nio.file.Path.of(System.getProperty("user.home"), ".relax-reminder", "v2", "updates"),
+                        token);
+            } catch (java.io.IOException unavailable) {
+                // 只读系统安装目录仍能正常启动；无法更新时不尝试清理或请求管理员权限。
+                System.err.println("更新收尾暂不可用: " + unavailable.getMessage());
+            }
+        }
     }
 
     @Override

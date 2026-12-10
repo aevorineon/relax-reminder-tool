@@ -1,0 +1,9 @@
+*.sh text eol=lf
+*.java text eol=lf
+*.yml text eol=lf
+*.fxml text eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.ico binary
+*.icns binary
+*.wav binary

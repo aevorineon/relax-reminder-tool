@@ -29,6 +29,8 @@ target/
 build/
 !src/build/
 !src/build/**
+!**/src/build/
+!**/src/build/**
 !**/src/main/**/build/
 
 ### VS Code ###

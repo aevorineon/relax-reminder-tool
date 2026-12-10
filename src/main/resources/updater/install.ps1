@@ -2,8 +2,9 @@
 # 独立安装助手：旧 Java 进程退出后才能替换 EXE/JAR，不能由仍在运行的应用覆盖自己。
 # 参数由 UpdateService 生成：旧进程 ID、正式目录、已校验临时目录、启动器、回执、令牌、目标版本。
 # 工作顺序：校验路径 → 等待退出 → 备份旧目录 → 移入新目录 → 验证启动回执；失败则回滚。
-# 不触碰用户数据库，也不删除旧版本备份；Token 用于区分不同安装尝试的回执。
+# 不触碰用户数据库；确认成功后写标记，由新应用清理旧备份。失败时继续保留回滚能力。
 $ErrorActionPreference = 'Stop'
+if ($Token -notmatch '^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$') { throw 'Invalid update token' }
 # 兼容旧调用方：同时切换 PowerShell 提供程序目录和 Win32 进程工作目录，释放旧应用目录。
 $cacheDirectory = [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($Receipt))
 Set-Location -LiteralPath $cacheDirectory
@@ -39,6 +40,8 @@ try {
         if (Test-Path -LiteralPath $Receipt) {
             $actual = [IO.File]::ReadAllText($Receipt).Trim()
             if (!$ExpectedVersion -or $actual -eq ('ready:' + $ExpectedVersion)) {
+                try { [IO.File]::WriteAllText((Join-Path $cacheDirectory ('installed-' + $Token)), ('installed:' + $ExpectedVersion)) }
+                catch { Write-Warning 'Cleanup confirmation could not be saved; the next startup will retry cleanup.' }
                 Write-Output ('Installed and started version ' + $ExpectedVersion)
                 exit 0
             }

@@ -172,6 +172,7 @@ public final class MainWindowController {
                         label("●  本地模式 · 数据留在此设备\n让休息成为工作的节奏", "sidebar-note"));
         root.setLeft(nav);
         AboutWindow.configure(hostServices, () -> root.getStyleClass().contains("dark"));
+        UpdateWindow.configure(hostServices);
         Scene scene =
                 WindowChrome.install(
                         s,
