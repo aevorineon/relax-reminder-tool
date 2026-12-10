@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
-<!-- 提醒仅有这一层卡片，外部窗口负责定位或全屏遮罩。 -->
+<!-- 三种提醒共用这一层卡片，外部 ReminderWindow 负责定位、拖动或全屏背景。
+     fx:id 是加载后从 FXMLLoader 命名空间读取控件的键，请同步修改 Java 引用。
+     按钮不在此绑定控制器，创建窗口时统一注入处理回调。 -->
 <VBox xmlns:fx="http://javafx.com/fxml/1" spacing="20" styleClass="reminder-card">
     <Label fx:id="badge" styleClass="badge"/>
     <Label fx:id="title" styleClass="heading"/>

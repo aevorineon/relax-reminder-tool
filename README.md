@@ -13,13 +13,15 @@
 
 久坐与喝水双提醒桌面应用，使用 JavaFX 构建。无需注册，设置和记录保存在本地 SQLite；应用自带 Java 运行时。
 
+`master` 维护 2.0 系列；`1.0` 分支保留原主干历史版本，已停止维护。
+
 ## 界面
 
 | 专注绿洲 | 清透日常 |
 | --- | --- |
 | ![深色界面](doc/screenshots/dark.png) | ![浅色界面](doc/screenshots/light.png) |
 
-截图来自实际应用的测试配置；统计和提醒记录不会预填演示数据。
+截图来自实际应用；统计和提醒记录不会预填演示数据。
 
 ## 功能
 
@@ -57,7 +59,7 @@ ZIP 需完整解压。Windows 运行 `RelaxReminder2/RelaxReminder2.exe`；macOS
 | 自动升级 | 可写应用目录 | 可写应用目录 | 可写应用目录 |
 | 托盘 | 系统托盘 | 系统状态栏可用时 | 依赖桌面托盘支持 |
 
-Linux X11 可安装 `x11-utils` 和 `xprintidle`；Wayland 不提供统一的跨应用全屏/空闲探测权限，相关检测会降级，不影响普通定时提醒。macOS/Linux 的构建和 UI 测试由对应平台 CI 执行，本地 Windows 测试不能替代这些验证。
+Linux X11 可安装 `x11-utils` 和 `xprintidle`；Wayland 不提供统一的跨应用全屏/空闲探测权限，相关检测会降级，不影响普通定时提醒。macOS/Linux 的原生构建与启动检查由对应平台 CI 执行，本地 Windows 验证不能替代这些检查。
 
 当前发布脚本没有配置 Apple Developer 签名、公证或 Windows 商业证书。系统可能要求确认开发者来源；正式分发可在 CI 中增加组织自己的签名流程。系统级只读安装目录不尝试提权替换，请使用系统安装包更新或移动到用户可写目录。
 
@@ -67,7 +69,7 @@ Linux X11 可安装 `x11-utils` 和 `xprintidle`；Wayland 不提供统一的跨
 2. 通过右上角菜单检查更新；在高级设置中选择提醒形式、提示音和音量。
 3. 手动记录喝水，或完成提醒后自动记入对应记录；统计从这些实际操作计算。
 
-新配置默认每坐 30 分钟活动 3 分钟，办公饮水目标 1200 ml、每小时 150 ml。已有设置不会被新版覆盖，可通过“使用办公推荐值”主动回填并保存。它是可调整的办公起点，不是适用于所有人的医学处方或全天饮水需求。[依据与说明](doc/defaults-and-assets.md)
+新配置默认每坐 30 分钟活动 3 分钟，办公饮水目标 1200 ml、每小时 150 ml。已有设置不会被新版覆盖，可通过“使用办公推荐值”主动回填并保存。它是可调整的办公起点，不是适用于所有人的医学处方或全天饮水需求。[短休息参考](https://www.va.gov/WHOLEHEALTHLIBRARY/docs/Taking-Breaks.pdf) · [饮水习惯参考](https://www.nhs.uk/live-well/eat-well/food-guidelines-and-food-labels/water-drinks-nutrition/)
 
 ## 自动升级
 
@@ -92,7 +94,6 @@ Linux X11 可安装 `x11-utils` 和 `xprintidle`；Wayland 不提供统一的跨
 需要 **JDK 25、Maven 3.9+**。构建、校验与发布只使用 Java、Maven 及系统原生工具。
 
 ```sh
-mvn test
 mvn javafx:run
 mvn clean jfx:package exec:exec@distribution exec:exec@smoke
 ```
@@ -109,7 +110,7 @@ mvn exec:exec@installer
 
 安装器复用插件已经构建并裁剪的应用镜像，不会重新生成第二份运行时。默认输出统一为 `target/desktop/dist` 和 `target/desktop/release`。重新打包前退出本地应用；也可通过 `"-Dreminder.buildDirectory=target/另一个目录"` 使用独立输出目录。
 
-Windows 需 WiX，Linux DEB 需 fakeroot。Linux 无桌面环境使用 `xvfb-run -a` 包裹包含测试或 `smoke` 的命令；开发与 CI 的登录启动测试还需 `desktop-file-utils`、`libglib2.0-bin`。构建入口统一为 Maven，不再保留重复的 Windows 打包包装脚本。
+Windows 需 WiX，Linux DEB 需 fakeroot。Linux 无桌面环境使用 `xvfb-run -a` 包裹启动 JavaFX 界面的命令；开发与 CI 的登录启动校验还需 `desktop-file-utils`、`libglib2.0-bin`。构建入口统一为 Maven，不再保留重复的 Windows 打包包装脚本。
 
 ### 项目结构
 
@@ -126,7 +127,6 @@ src/main/java/com/lxwise/reminder/
     startup/         当前用户的跨平台登录启动注册
 src/main/resources/  FXML、CSS、SQL、音效、图标、升级助手
 src/build/java/      JDK 构建辅助工具（产物整理、校验与启动检查）
-scripts/            系统升级与真实应用重启测试
 .github/workflows/  四构建环境 CI、聚合发布
 ```
 
@@ -136,8 +136,8 @@ CI/Release 共用 `desktop-build.yml`，在 Windows x64、Linux x64、macOS Inte
 
 CI 的 Linux 构建使用 Google Cloud 托管的 Maven Central 公共镜像，避免共享 runner 遇到 Central 下载限流。配置仅通过 CI 的 `MAVEN_ARGS` 注入，开发机 Maven 配置不受影响。
 
-1. 修改 `pom.xml` 版本为稳定的 `x.y.z`，运行测试并更新说明。
-2. 推送匹配的标签，例如 `v2.1.2`；标签必须与包内版本一致。
+1. 修改 `pom.xml` 版本为稳定的 `x.y.z`，运行原生启动自检并更新说明。
+2. 推送匹配的标签，例如 `v2.1.3`；标签必须与包内版本一致。
 3. Release 工作流上传 ZIP、原生安装包、`update.properties` 与 `SHA256SUMS`。
 
 `workflow_dispatch` 在分支上只执行构建验证，不创建公开 Release。派生仓库构建时传 `"-Dgithub.repository=owner/repo"`；CI 自动使用 `${{ github.repository }}`。
@@ -152,7 +152,7 @@ Windows 使用当前用户的 `HKCU\Software\Microsoft\Windows\CurrentVersion\Ru
 
 ## 性能设计
 
-设置常驻小型缓存，记录写入后才失效；平台探测在后台限频执行。音效播放后释放原生 Clip，动效随界面关闭停止。删除旧视频与媒体框架依赖，使用 jlink 精简运行时；更新下载与 ZIP 展开均使用固定缓冲区，不把整个包放入内存。
+设置常驻小型缓存，记录写入后才失效；平台探测在后台限频执行。内置约 10 秒的提示音由项目合成，音效播放后释放原生 Clip。全屏背景使用两层渐变和七个柔边圆圈，共用 24 fps 时间轴；倒计时归零或窗口关闭时停止，不使用整屏模糊滤镜。删除旧视频与媒体框架依赖，使用 jlink 精简运行时；更新下载与 ZIP 展开均使用固定缓冲区，不把整个包放入内存。
 
 JavaFX 图形、线程和原生库内存不计入 JVM 堆上限；实际占用随系统、分辨率和桌面环境变化，不承诺固定内存数字。
 

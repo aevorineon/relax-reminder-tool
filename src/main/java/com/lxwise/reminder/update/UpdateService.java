@@ -11,7 +11,12 @@ import java.util.*;
 import java.util.function.DoubleConsumer;
 import java.util.zip.*;
 
-/** GitHub Release 更新协议。先校验完整包，再在独立目录展开；主程序不覆盖自身。 */
+/**
+ * GitHub Release 更新协议：检查清单 → 流式下载校验 → 独立目录解包 → 启动安装助手。
+ * 网络与解包方法会阻塞，应在后台线程调用；界面由 UpdateWindow 负责。
+ * 主进程不直接覆盖自身，安装助手等旧进程退出后再替换，启动失败时恢复备份。
+ * 包大小、路径、平台、真实版本和重启回执共同校验，不能只相信 ZIP 的文件名。
+ */
 public final class UpdateService implements AutoCloseable {
     private static final long MAX_DOWNLOAD = 512L * 1024 * 1024;
     private static final long MAX_EXPANDED = 1500L * 1024 * 1024;
@@ -21,6 +26,7 @@ public final class UpdateService implements AutoCloseable {
                     .followRedirects(HttpClient.Redirect.NORMAL)
                     .build();
 
+    /** 清单里选出的本平台发行包；size 是字节数，sha256 是完整 ZIP 的十六进制摘要。 */
     public record Release(String version, String notes, URI url, String sha256, long size) {}
 
     @Override
@@ -80,6 +86,7 @@ public final class UpdateService implements AutoCloseable {
                 .build();
     }
 
+    /** 逐段按整数比较稳定版本，避免把 2.10.0 按字符串误排在 2.9.0 前面。 */
     public static int compareVersions(String a, String b) {
         if (!a.matches("\\d+\\.\\d+\\.\\d+") || !b.matches("\\d+\\.\\d+\\.\\d+"))
             throw new IllegalArgumentException("仅支持稳定版本 x.y.z");

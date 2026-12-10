@@ -3,7 +3,10 @@ package com.lxwise.reminder.utils;
 import javafx.scene.control.*;
 import javafx.stage.Stage;
 
-/** 统一主题化提示，避免页面直接创建未应用主题的对话框。 */
+/**
+ * 统一创建随当前主题取色的提示窗口，避免各页面单独使用系统默认对话框。
+ * owner 决定窗口归属，dark 决定样式类；本类仅展示消息，不执行保存或重试逻辑。
+ */
 public final class MessageUtils {
     private MessageUtils() {}
 

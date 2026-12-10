@@ -19,7 +19,7 @@ public final class StartupManager {
     private static final String RUN_NAME = "RelaxReminder2";
     enum SystemKind { WINDOWS, MAC, LINUX }
 
-    /** 小型注册表接口让测试只操作内存，不改变开发电脑的真实登录启动项。 */
+    /** 将 Windows 注册表读写集中在一个适配器中，其余逻辑只处理配置内容与路径。 */
     interface Registry {
         String read();
         void write(String value);

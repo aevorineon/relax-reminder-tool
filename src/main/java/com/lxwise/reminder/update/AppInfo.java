@@ -3,7 +3,11 @@ package com.lxwise.reminder.update;
 import java.io.InputStream;
 import java.util.Properties;
 
-/** 构建时注入版本和发布仓库，派生仓库无需修改更新器源码。 */
+/**
+ * 从打包后的 application.properties 读取应用版本和 GitHub 仓库。
+ * 文件由 Maven 替换版本占位符生成，更新检查、窗口标题和升级回执使用同一个来源。
+ * 派生仓库可通过构建参数改变更新来源，无需修改更新器源码。
+ */
 public final class AppInfo {
     private static final Properties VALUES = new Properties();
 

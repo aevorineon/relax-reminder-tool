@@ -12,7 +12,11 @@ import javafx.stage.*;
 import java.nio.file.*;
 import java.util.function.BooleanSupplier;
 
-/** 更新状态界面：检查、版本说明、流式下载进度、校验结果、安装重启及可重试错误。 */
+/**
+ * 更新界面的状态流转：检查版本、展示说明、下载校验、准备安装、退出并重启。
+ * 耗时工作使用虚拟线程，控件变更通过 Platform.runLater 回到 JavaFX 线程。
+ * 同一时间只显示一个更新窗口；关闭会取消后台任务并释放 HTTP 客户端。
+ */
 public final class UpdateWindow {
     private static Stage current;
 

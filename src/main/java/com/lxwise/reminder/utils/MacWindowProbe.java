@@ -2,7 +2,12 @@ package com.lxwise.reminder.utils;
 
 import com.sun.jna.*;
 
-/** 只读取窗口几何和空闲时间，不读取屏幕图像、标题或其他应用内容。 */
+/**
+ * 通过 JNA 调用 macOS CoreGraphics / CoreFoundation，提供空闲与全屏判断。
+ * 只读取窗口几何，不读取屏幕图像、标题或其他应用内容；仅由 macOS 分支触发加载。
+ * 名称含 Create/Copy 的原生调用会转交资源所有权，必须在 finally 中 CFRelease，
+ * 普通 Get 返回的借用指针不能单独释放，避免内存泄漏或重复释放。
+ */
 final class MacWindowProbe {
     interface Graphics extends Library {
         Graphics INSTANCE =

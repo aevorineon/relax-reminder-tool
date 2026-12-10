@@ -6,9 +6,14 @@ import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.stage.*;
 
+/**
+ * 自绘窗口标题栏、菜单、拖动区域和屏幕适配，不使用系统默认的 JavaFX 标题栏。
+ * 窗口大小固定，但按当前屏幕可用区域缩放整套设计；窗口外框和内容使用同一主题。
+ */
 public final class WindowChrome {
     private WindowChrome() {}
 
+    /** 在主页面外装配窗口外壳；关闭、关于、更新由调用方提供动作，避免依赖业务控制器。 */
     public static Scene install(
             Stage stage, BorderPane design, Runnable close, Runnable about, Runnable updates) {
         stage.initStyle(StageStyle.TRANSPARENT);

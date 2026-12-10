@@ -4,7 +4,11 @@ import javafx.animation.*;
 import javafx.scene.Node;
 import javafx.util.Duration;
 
-/** 只响应交互的短动效，不使用常驻脉冲、不增加外部依赖。 */
+/**
+ * 鼠标进入/离开时播放的短动效，只有交互时运行，不给每个组件创建无限时间轴。
+ * 同一节点复用缩放和平移动画；离开页面后停止并还原，避免再次显示时停在放大状态。
+ * scale 是缩放比例，lift 是向上浮起的逻辑像素数，不影响布局占位。
+ */
 public final class MotionUtils {
     private MotionUtils() {}
 

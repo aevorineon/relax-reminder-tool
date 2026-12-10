@@ -11,10 +11,19 @@ import javafx.util.Duration;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** 三种提醒的窗口生命周期和位置管理，内容复用单层 FXML 卡片。 */
+/**
+ * 三种提醒窗口的装配入口，内容统一来自 ReminderCard.fxml 的单层卡片。
+ * 全屏覆盖整个虚拟桌面，但操作卡片固定在主屏中心；另外两种窗口允许拖动。
+ * 本类只把完成/延后/跳过交给回调，实际写记录和关闭窗口由主控制器处理。
+ */
 public final class ReminderWindow {
     private ReminderWindow() {}
 
+    /**
+     * 创建并显示窗口。cup 单位为毫升，rest 单位为分钟，preview 仅改变预览文案。
+     * result 必须由调用方处理并关闭返回的 Stage，避免界面与业务状态分别结束。
+     * 请从 JavaFX 界面线程调用，关闭时会停止本窗口的倒计时与背景动画。
+     */
     public static Stage show(
             Stage owner,
             String mode,
@@ -50,6 +59,7 @@ public final class ReminderWindow {
         copy.setText("把视线从屏幕移开，舒展肩膀。\n给自己 " + rest + " 分钟，回来继续。");
         timer.setText("%02d:00".formatted(rest));
         var motion = new com.lxwise.reminder.gui.components.ReminderMotion(timer);
+        // nanoTime 只测量经过时间，不受用户修改系统时钟影响，也避免每秒减一的累计误差。
         long start = System.nanoTime();
         Timeline ticker = new Timeline();
         ticker.getKeyFrames().add(
@@ -147,6 +157,7 @@ public final class ReminderWindow {
             card.setManaged(false);
             motion.mount(desktop, local, dark, card);
         } else {
+            // 记录按下位置与窗口左上角的差值，拖动时保持抓取点不跳动。
             final double[] offset = new double[2];
             card.addEventFilter(
                     javafx.scene.input.MouseEvent.MOUSE_PRESSED,

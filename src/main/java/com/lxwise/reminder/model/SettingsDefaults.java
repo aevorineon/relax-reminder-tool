@@ -2,7 +2,11 @@ package com.lxwise.reminder.model;
 
 import java.util.Map;
 
-/** 可调整的办公初始值；只补齐缺失项，不覆盖用户已有选择。 */
+/**
+ * 设置键名与初始值的唯一清单，布尔值、数字、枚举均按字符串保存到 settings 表。
+ * Store 只补齐缺失项，不覆盖用户已有值；设置页的推荐按钮仅回填，保存后才生效。
+ * 分钟、毫升、音量百分比的换算在调用处完成；这些默认值允许用户按个人情况调整。
+ */
 public final class SettingsDefaults {
     private SettingsDefaults() {}
 

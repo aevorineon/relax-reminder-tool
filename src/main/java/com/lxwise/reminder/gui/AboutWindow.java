@@ -23,6 +23,10 @@ import javafx.stage.StageStyle;
 import javafx.util.Duration;
 
 /**
+ * 复用 1.0 的关于窗口结构，文字与链接使用当前项目资料，颜色跟随当前主题。
+ * current 保证重复点击时复用一个窗口；HostServices 负责交给系统浏览器打开链接。
+ * 显示动画只在窗口出现时播放，不创建后台常驻任务。
+ *
  * @author lstar
  * @create 2026-03
  * @description: 关于窗口

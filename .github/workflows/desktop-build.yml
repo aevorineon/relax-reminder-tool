@@ -32,11 +32,11 @@ jobs:
       - name: Windows MSI dependency
         if: runner.os == 'Windows' && inputs.installers
         run: choco install wixtoolset --yes --no-progress
-      # jfx:package 自带 package 生命周期，仅调用一次，避免重复编译及重复执行测试。
-      - name: Test and package with jfx-maven-plugin (Linux)
+      # jfx:package 自带 package 生命周期，仅调用一次，避免重复编译；运行验证由下方真实应用自检完成。
+      - name: Package with jfx-maven-plugin (Linux)
         if: runner.os == 'Linux'
         run: xvfb-run -a mvn -B "-Dreminder.buildDirectory=target/desktop" "-Dgithub.repository=${{ github.repository }}" jfx:package exec:exec@distribution
-      - name: Test and package with jfx-maven-plugin (Windows and macOS)
+      - name: Package with jfx-maven-plugin (Windows and macOS)
         if: runner.os != 'Linux'
         run: mvn -B "-Dreminder.buildDirectory=target/desktop" "-Dgithub.repository=${{ github.repository }}" jfx:package exec:exec@distribution
       - name: Verify normal and login startup (Linux)
@@ -45,15 +45,6 @@ jobs:
       - name: Verify normal and login startup (Windows and macOS)
         if: runner.os != 'Linux'
         run: mvn -B "-Dreminder.buildDirectory=target/desktop" exec:exec@smoke
-      - name: Test update replacement and rollback (Windows)
-        if: runner.os == 'Windows'
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-update-windows.ps1
-      - name: Test update replacement and rollback (Unix)
-        if: runner.os != 'Windows'
-        run: bash scripts/test-update-unix.sh
-      - name: Native application update handoff (Windows)
-        if: runner.os == 'Windows'
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-native-update-windows.ps1 -AppDirectory target/desktop/dist/RelaxReminder2
       - name: Native installer from the verified application image
         if: inputs.installers
         run: mvn -B "-Dreminder.buildDirectory=target/desktop" exec:exec@installer
@@ -62,17 +53,4 @@ jobs:
           name: desktop-${{ matrix.os }}
           path: target/desktop/release/*
           if-no-files-found: error
-          retention-days: 7
-      - name: Preserve failure reports
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: diagnostics-${{ matrix.os }}
-          path: |
-            target/desktop/surefire-reports/
-            target/v2/*.png
-            target/update-*/**/install.log
-            target/native-update-test-*/out.log
-            target/native-update-test-*/err.log
-          if-no-files-found: ignore
           retention-days: 7

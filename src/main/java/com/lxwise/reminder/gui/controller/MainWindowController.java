@@ -25,7 +25,12 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.*;
 
-/** 主窗口装配与提醒生命周期；各页面、数据存储和主题组件分别管理。 */
+/**
+ * 应用的协调入口：装配各页面，持有一个数据库连接，推进久坐/喝水两路倒计时。
+ * paused 表示暂停，started 区分“尚未开始”和“开始后暂停”；sit/water 均以秒计。
+ * 所有业务状态在 JavaFX 线程顺序修改，页面只通过回调请求操作，不另开计时器。
+ * 系统探测、音频、下载交给各自模块，退出时 stop 统一结束资源生命周期。
+ */
 public final class MainWindowController {
     private static final DateTimeFormatter CLOCK_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
     private Store store;
@@ -53,6 +58,7 @@ public final class MainWindowController {
     private javafx.scene.shape.Arc progress;
     private Label waterClock;
     private Stage reminder;
+    // 同一个弹窗可能合并两种提醒：每个类型保存自己的数据库主键，处理后逐条更新。
     private final Map<String, Long> pending = new LinkedHashMap<>();
     private long restStart;
     private boolean previewing;
@@ -71,6 +77,7 @@ public final class MainWindowController {
         return Integer.parseInt(setting(k, "" + d));
     }
 
+    /** 获取单实例文件锁、加载数据库和界面，再创建托盘与每秒一次的业务时间轴。 */
     public void start(Stage s) throws Exception {
         Path dataDir = Path.of(System.getProperty("user.home"), ".relax-reminder", "v2");
         Files.createDirectories(dataDir);
@@ -94,7 +101,7 @@ public final class MainWindowController {
                                 "v2",
                                 "reminder.db"));
         store.recover();
-        if (!Boolean.getBoolean("relax.test")) {
+        if (!Boolean.getBoolean("relax.smoke")) {
             // 保留系统中主动关闭的状态；仅修复仍存在的、指向旧安装路径的注册项。
             Thread.startVirtualThread(() -> {
                 try { com.lxwise.reminder.utils.startup.StartupManager.current().refreshIfEnabled(); }
@@ -193,7 +200,7 @@ public final class MainWindowController {
         s.show();
         if (Boolean.getBoolean("relax.updateFailed"))
             Platform.runLater(() -> message("上次更新未能完成，已恢复旧版本。请稍后重试，或从项目发布页下载新版。"));
-        if (yes("updateCheck") && !Boolean.getBoolean("relax.test")) {
+        if (yes("updateCheck") && !Boolean.getBoolean("relax.smoke")) {
             PauseTransition check = new PauseTransition(Duration.seconds(4));
             check.setOnFinished(e ->
                     UpdateWindow.show(stage, () -> root.getStyleClass().contains("dark"), true));
@@ -204,6 +211,7 @@ public final class MainWindowController {
         ticker.play();
     }
 
+    /** 主界面通过 app/dark 样式类取色；独立 Popup 仍需在显示时单独传递主题。 */
     private void theme() {
         root.getStyleClass().remove("dark");
         boolean dark = setting("theme", "").startsWith("B");
@@ -211,6 +219,7 @@ public final class MainWindowController {
         if (root.lookup("#theme-toggle") instanceof ThemeSwitch toggle) toggle.setDark(dark);
     }
 
+    /** 按当前导航重新装配页面，不重置计时；fields 只保存当前设置页尚未提交的控件。 */
     private void render() {
         fields.clear();
         navigation.forEach((name, b) -> {
@@ -316,13 +325,18 @@ public final class MainWindowController {
         return "%02d:%02d".formatted(n / 60, n % 60);
     }
 
+    /** 设置保存或开始新一轮时，将数据库中的分钟换成运行中的秒数。 */
     private void reset() {
         sit = num("sitMinutes", 30) * 60.0;
         water = num("waterMinutes", 60) * 60.0;
         last = System.nanoTime();
     }
 
-    /** 每秒推进一次提醒；暂停、离开、免打扰和已打开的提醒均不会重复触发。 */
+    /**
+     * 每秒推进业务：先处理保留期，再检查暂停、已有弹窗、离开状态与免打扰规则。
+     * 通过 nanoTime 计算实际经过秒数；单次最多扣 5 秒，避免系统休眠恢复时突发提醒。
+     * 合并开关只合并未来 5 分钟内到期的提醒，不会另外创建第二个窗口。
+     */
     private void tick() {
         long now = System.nanoTime();
         double elapsed = (now - last) / 1e9;
@@ -368,6 +382,7 @@ public final class MainWindowController {
         }
     }
 
+    /** 预览只展示样式，不创建待处理记录，也不重置真实提醒的剩余时间。 */
     private void preview() {
         if (reminder != null) {
             reminder.show();
@@ -377,6 +392,7 @@ public final class MainWindowController {
         notifyTypes(List.of("起身活动", "喝水补给"));
     }
 
+    /** 先为每种真实提醒建立待处理记录，再显示一个窗口；预览时跳过写库。 */
     private void notifyTypes(List<String> types) {
         if (reminder != null) return;
         pending.clear();
@@ -395,7 +411,7 @@ public final class MainWindowController {
                         num("restMinutes", 3),
                         previewing,
                         this::finish);
-        if (yes("sound") && !Boolean.getBoolean("relax.test"))
+        if (yes("sound") && !Boolean.getBoolean("relax.smoke"))
             sound.play(setting("soundChoice", "晨光钢琴"), setting("soundFile", ""), num("volume", 40));
     }
 
@@ -426,7 +442,7 @@ public final class MainWindowController {
     }
 
     private void setupTray() {
-        if (Boolean.getBoolean("relax.test")) return;
+        if (Boolean.getBoolean("relax.smoke")) return;
         tray =
                 new TrayManager(
                         () -> {
@@ -460,6 +476,7 @@ public final class MainWindowController {
         Platform.setImplicitExit(!tray.supported());
     }
 
+    /** 退出顺序：停止计时、结算待处理提醒、关闭声音/托盘/数据库，最后释放单实例锁。 */
     public void stop() throws Exception {
         if (ticker != null) ticker.stop();
         if (reminder != null) finish("中断");

@@ -4,7 +4,10 @@ import javafx.scene.Node;
 import javafx.scene.layout.*;
 import javafx.scene.shape.*;
 
-/** Small native vector components shared by both prototype themes. */
+/**
+ * 两套主题共用的矢量图形：导航图标与首页水杯，不依赖字体图标库或额外图片。
+ * 路径只描述形状，颜色由 CSS 决定，因此切换主题不需要重画一套资源。
+ */
 public final class DesignComponents {
     private DesignComponents() {}
 
@@ -27,6 +30,7 @@ public final class DesignComponents {
         return frame;
     }
 
+    /** ratio 为 0—1 的饮水进度；裁剪区域让水面保持在杯身内部。 */
     public static Node glass(double ratio) {
         Pane pane = new Pane();
         pane.setMinSize(92, 130);

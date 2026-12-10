@@ -8,17 +8,17 @@ import javafx.stage.Popup;
 import java.time.*;
 import java.util.function.BooleanSupplier;
 
-/** Theme-aware calendar with no native date-picker skin. */
+/**
+ * 使用应用主题的日期选择按钮，日历是独立 Popup，点击外部或按 Esc 自动收起。
+ * 一个组件选择一个日期，记录页用开始、结束两个组件组成范围；null 表示该端不限。
+ * 每次展开都读取当前主题，避免切换主题后独立弹层仍保留旧颜色。
+ */
 public final class DateFilter extends Button {
     private final ObjectProperty<LocalDate> value = new SimpleObjectProperty<>();
     private final Popup popup = new Popup();
     private YearMonth month = YearMonth.now();
     private final BooleanSupplier dark;
     private final String prompt;
-
-    public DateFilter(BooleanSupplier dark) {
-        this(dark, "选择日期  ▦");
-    }
 
     public DateFilter(BooleanSupplier dark, String prompt) {
         this.prompt = prompt;
@@ -37,10 +37,6 @@ public final class DateFilter extends Button {
         });
         popup.setAutoHide(true);
         popup.setHideOnEscape(true);
-    }
-
-    public ObjectProperty<LocalDate> valueProperty() {
-        return value;
     }
 
     public LocalDate getValue() {

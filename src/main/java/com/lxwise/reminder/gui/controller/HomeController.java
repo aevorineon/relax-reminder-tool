@@ -16,7 +16,11 @@ import java.time.*;
 import java.time.format.*;
 import java.util.*;
 
-/** 首页展示控制器，只负责真实记录快照的布局和操作回调；计时状态由主控制器管理。 */
+/**
+ * 首页展示控制器，从 Store 的真实记录快照汇总今日活动、饮水与最近记录。
+ * 计时状态由主控制器持有，这里返回时钟/进度节点供它刷新，避免每秒重建整个页面。
+ * “现在休息”等操作通过构造参数回调，不直接创建第二套提醒调度。
+ */
 public final class HomeController {
     private final Store store;
     private final boolean paused;

@@ -13,7 +13,11 @@ import java.time.*;
 import java.time.format.*;
 import java.util.*;
 
-/** 通用主题组件工厂，统一控件布局和按钮语义。 */
+/**
+ * 小型界面工厂，统一按钮、文字、卡片和横向布局，避免各页面复制相同装配代码。
+ * 这里设置样式类而非硬编码主题颜色，具体外观集中在 style.css / themes.css。
+ * 不保存业务状态，也不访问数据库；按钮动作由调用方提供。
+ */
 public final class UiFactory {
     private UiFactory() {}
 

@@ -12,7 +12,11 @@ import javafx.scene.layout.*;
 import java.time.*;
 import java.util.*;
 
-/** 基础与高级设置页面，保存前验证，预览读取当前选择但不写入设置。 */
+/**
+ * 基础与高级设置页面。fields 将数据库键名映射到当前页面控件，输入不会立即落库。
+ * 点击保存后统一读取、验证，再通过 Store 事务写入；保存成功通知主控制器重置计时。
+ * 提醒形式预览使用当前选择，音效试听离开页面即关闭，不生成提醒记录。
+ */
 public final class SettingsController {
     private final Store store;
     private final SoundPlayer sounds = new SoundPlayer();
@@ -41,6 +45,7 @@ public final class SettingsController {
         notify.accept(text);
     }
 
+    /** 根据字段类型创建开关、滑块、枚举或输入框；key 必须与 SettingsDefaults 的键一致。 */
     private void field(VBox box, String title, String key, String type, String fallback) {
         Control c;
         if (type.equals("bool")) {
@@ -213,7 +218,7 @@ public final class SettingsController {
                             try {
                                 if (choice.equals("本地文件"))
                                     SoundPlayer.validate(java.nio.file.Path.of(path.getText()));
-                                if (!Boolean.getBoolean("relax.test"))
+                                if (!Boolean.getBoolean("relax.smoke"))
                                     sounds.play(
                                             choice,
                                             path.getText(),
@@ -233,6 +238,10 @@ public final class SettingsController {
         return content;
     }
 
+    /**
+     * 先验证所有字段，避免合法的前半页已经保存、后半页才报错。
+     * 登录启动还要修改操作系统配置，不只是保存数据库偏好；失败时保留表单供用户修正。
+     */
     private void save() {
         try {
             Map<String, String> values = new LinkedHashMap<>();

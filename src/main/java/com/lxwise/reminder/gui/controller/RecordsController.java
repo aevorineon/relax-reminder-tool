@@ -19,7 +19,11 @@ import java.time.*;
 import java.time.format.*;
 import java.util.*;
 
-/** 提醒记录页面：日期筛选、分页和导出，不参与提醒计时。 */
+/**
+ * 提醒记录页面：在数据库快照上按类型和起止日期筛选，再显示当前分页。
+ * 开始/结束日期均包含当天，空值表示不限；起点晚于终点时提示用户修正。
+ * 导出使用筛选后的全部记录，而不是只导出当前页，不参与提醒计时或制造演示记录。
+ */
 public final class RecordsController {
     private final Store store;
     private final Stage stage;
@@ -141,6 +145,7 @@ public final class RecordsController {
         return content;
     }
 
+    /** 输出 UTF-8 CSV，文件头 BOM 帮助 Windows Excel 正确识别中文。 */
     private void export(List<ReminderRecord> events) {
         FileChooser chooser = new FileChooser();
         chooser.setInitialFileName("提醒记录.csv");

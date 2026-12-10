@@ -5,7 +5,11 @@ import com.lxwise.reminder.gui.controller.MainWindowController;
 import javafx.application.Application;
 import javafx.stage.Stage;
 
-/** JavaFX 生命周期入口；页面和业务状态交给控制器管理。 */
+/**
+ * JavaFX 生命周期入口：start 创建主控制器，stop 统一释放数据库、托盘和计时器。
+ * JavaFX 会在界面线程调用这些方法；耗时下载、系统探测由其他模块在后台完成。
+ * 升级回执只有在主窗口成功显示后才写入，防止“进程创建成功但界面打不开”被误判为升级成功。
+ */
 public final class ReminderApplication extends Application {
     private MainWindowController controller;
 
@@ -20,7 +24,7 @@ public final class ReminderApplication extends Application {
                 try {
                     stage.getScene().getRoot().applyCss();
                     stage.getScene().getRoot().layout();
-                    // 构建验证同时走真实包布局，避免只在伪造 JAR 的单元测试中通过版本校验。
+                    // 自检读取真实发行包里的版本，确保启动器、资源和应用 JAR 是同一套产物。
                     com.lxwise.reminder.update.UpdateService.validateStagedVersion(
                             com.lxwise.reminder.update.UpdateService.installedRoot(),
                             com.lxwise.reminder.update.AppInfo.version());

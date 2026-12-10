@@ -3,7 +3,10 @@ package com.lxwise.reminder.gui.components;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
 
-/** Familiar sun/moon segmented switch with a visible selected state. */
+/**
+ * 太阳/月亮主题按钮，仅负责展示选中状态，主题保存由主控制器完成。
+ * setDark 用于同步已保存的主题，不触发点击，避免初始化时重复写库。
+ */
 public final class ThemeSwitch extends Button {
     private final Label sun = new Label("☀"), moon = new Label("☾");
 

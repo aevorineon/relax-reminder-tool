@@ -2,9 +2,12 @@ package com.lxwise.reminder.utils;
 
 import java.awt.Point;
 import java.awt.Rectangle;
-import java.util.function.*;
 
-/** 仅在按键由松开变为按下且坐标位于菜单外时关闭，避免右键弹出后立即收起。 */
+/**
+ * 托盘菜单外部点击的状态判断，不安装系统监听器。
+ * 只有鼠标从“松开”变为“按下”且坐标在菜单外时才关闭；reset 记住打开时的按键状态，
+ * 避免同一次右键既打开又关闭菜单。实际轮询和线程切换由 TrayManager 管理。
+ */
 public final class OutsideClickMonitor {
     private boolean pressed;
 

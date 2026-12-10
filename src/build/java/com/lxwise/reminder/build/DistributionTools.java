@@ -20,6 +20,7 @@ public final class DistributionTools {
 
     private DistributionTools() {}
 
+    /** 参数为命令、构建/资产目录、稳定版本；Maven 的不同 execution 复用同一个入口。 */
     public static void main(String[] args) throws Exception {
         if (args.length != 3) throw new IllegalArgumentException("command directory version required");
         Path directory = Path.of(args[1]).toAbsolutePath().normalize();
@@ -82,6 +83,7 @@ public final class DistributionTools {
         System.out.println("Application: " + app + "\nRelease assets: " + release);
     }
 
+    /** 只裁剪已复制到发行目录的 SQLite JAR，保留本机原生库，不修改 Maven 缓存原件。 */
     static void trimSqlite(Path jar, String platform) throws IOException {
         String arch = platform.endsWith("arm64") ? "aarch64" : "x86_64";
         List<String> folders = platform.startsWith("windows") ? List.of("Windows")
@@ -235,7 +237,11 @@ public final class DistributionTools {
         try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) { properties.store(writer, "Relax Reminder release metadata"); }
     }
 
-    /** 同时检查普通启动和登录启动。隔离用户目录，测试不会创建真实启动项或修改用户数据库。 */
+    /**
+     * 同时检查普通启动和登录启动，执行的是发行包的原生启动器而非开发类路径。
+     * 隔离用户目录，确认进程正常退出并写出匹配版本的界面就绪回执，最多等待 45 秒。
+     * 这里只清理本次创建的临时目录，不触碰真实数据库、启动项或其他构建产物。
+     */
     private static void smoke(Path build, String version) throws Exception {
         for (boolean autostart : List.of(false, true)) {
             Path temporary = Files.createTempDirectory("relax-native-smoke-");

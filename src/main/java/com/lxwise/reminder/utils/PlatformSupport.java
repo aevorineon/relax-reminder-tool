@@ -4,7 +4,11 @@ import com.sun.jna.platform.win32.*;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** 平台能力探测在后台执行；缺少 X11 工具或 Wayland 权限时退化为普通提醒。 */
+/**
+ * 探测用户空闲秒数与前台全屏状态，Windows/macOS 使用原生 API，Linux X11 使用系统工具。
+ * 最多每 5 秒在后台探测一次，界面立即读取上次缓存，AtomicBoolean 防止重复并发探测。
+ * 缺少工具或 Wayland 不支持时降级为普通提醒，不把桌面能力缺失当作应用启动错误。
+ */
 public final class PlatformSupport {
     private static volatile long idle, checked;
     private static volatile boolean full;

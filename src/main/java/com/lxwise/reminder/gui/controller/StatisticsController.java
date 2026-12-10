@@ -19,7 +19,12 @@ import java.time.*;
 import java.time.format.*;
 import java.util.*;
 
-/** 基于本地真实记录生成统计页面，不产生演示数据。 */
+/**
+ * 按本周/上周筛选本地记录，汇总活动次数、饮水、休息时长、完成率与达标天数。
+ * 一周从周一开始；本周日均值除以已经经过的天数，上周除以七天。
+ * 饮水达标根据当前目标重新计算，历史记录已超保留期时不补造数据。
+ * 切换周期才重绘图表，悬停动画仅作用于当前节点，不开启常驻刷新任务。
+ */
 public final class StatisticsController {
     private final Store store;
 

@@ -13,7 +13,11 @@ import java.util.function.BooleanSupplier;
 
 import javax.swing.*;
 
-/** Port of 1.0's AWT TrayIcon + Swing JWindow + JFXPanel menu, with EDT ownership. */
+/**
+ * 沿用 1.0 的系统托盘组合：AWT 图标、Swing 浮窗与嵌入其中的 JavaFX 菜单。
+ * AWT/Swing 的窗口操作在 EDT 线程执行，JavaFX 菜单与业务回调切回 FX 线程。
+ * 菜单隐藏时移除外部点击监听与轮询，应用退出时再释放原生托盘资源。
+ */
 public final class TrayManager implements AutoCloseable {
     private TrayIcon icon;
     private volatile boolean available;
@@ -48,10 +52,6 @@ public final class TrayManager implements AutoCloseable {
         this.about = about;
         this.exit = exit;
         this.dark = dark;
-    }
-
-    public void init() {
-        init(() -> {});
     }
 
     /** 托盘创建成功后才允许自动启动时隐藏窗口；没有托盘的桌面仍显示主窗口。 */
